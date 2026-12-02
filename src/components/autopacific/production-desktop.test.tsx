@@ -92,10 +92,10 @@ describe("shared desktop workspace",()=>{
    expect(container.querySelector('.apg-mobile-agenda-heading h2')?.textContent).toBe("Tuesday, 17 Nov");
   } finally { await act(async () => root.unmount()); container.remove(); localStorage.clear(); vi.unstubAllGlobals(); }
  });
- it.each(["production","marketing"] as const)("collapses and restores the desktop sidebar in %s without resetting the current tab", async mode => {
+ it.each(["production","marketing"] as const)("keeps the %s icon rail navigable and remembers the sidebar setting", async mode => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT",true); vi.stubGlobal("fetch",vi.fn(async()=>({status:304}))); localStorage.clear();
   const container=document.createElement("div");document.body.append(container);const root=createRoot(container);
-  const workspace=<ProductionDesktop data={data} mode={mode} initialView="calendar" today="2026-11-10" refreshIntervalMinutes={15} notificationPublicKey=""/>;
+  const workspace=<ProductionDesktop data={data} mode={mode} initialView="calendar" initialSpace="mine" today="2026-11-10" refreshIntervalMinutes={15} notificationPublicKey=""/>;
   try {
    await act(async()=>root.render(workspace));
    const toggle=container.querySelector<HTMLButtonElement>('[aria-label="Collapse sidebar"]')!;
@@ -103,14 +103,25 @@ describe("shared desktop workspace",()=>{
    expect(toggle.getAttribute("aria-expanded")).toBe("true");
    await act(async()=>toggle.click());
    expect(container.querySelector("main")?.classList.contains("is-sidebar-collapsed")).toBe(true);
-   expect(container.querySelector("aside")?.hasAttribute("inert")).toBe(true);
-   expect(container.querySelector("aside")?.getAttribute("aria-hidden")).toBe("true");
+   const sidebar = container.querySelector('#production-workspace-sidebar')!;
+   expect(sidebar.hasAttribute("inert")).toBe(false);
+   expect(sidebar.hasAttribute("aria-hidden")).toBe(false);
+   expect(sidebar.querySelector(".apg-desktop-wordmark")).toBeNull();
    expect(container.querySelector('[aria-label="Production calendar"]')).not.toBeNull();
+   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(mode === "marketing" ? 7 : 5);
+   const jobs = sidebar.querySelector<HTMLButtonElement>('details[open] [aria-label="Jobs"]')!;
+   expect(jobs.title).toBe("My Space · Jobs");
+   await act(async()=>jobs.click());
+   expect(container.querySelector("h1")?.textContent).toBe("Jobs");
+   expect(jobs.getAttribute("aria-current")).toBe("page");
+   await act(async()=>sidebar.querySelector<HTMLButtonElement>('[aria-label="Team calendar"]')!.click());
+   expect(container.querySelector("h1")?.textContent).toBe("Team calendar");
+   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(mode === "marketing" ? 7 : 5);
    await act(async()=>root.render(null));await act(async()=>root.render(workspace));
    expect(container.querySelector('[aria-label="Expand sidebar"]')?.getAttribute("aria-expanded")).toBe("false");
    await act(async()=>container.querySelector<HTMLButtonElement>('[aria-label="Expand sidebar"]')!.click());
-   expect(container.querySelector("aside")?.hasAttribute("inert")).toBe(false);
-   expect(container.querySelector("aside")?.hasAttribute("aria-hidden")).toBe(false);
+   expect(container.querySelector("#production-workspace-sidebar .apg-desktop-wordmark")).not.toBeNull();
+   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(5);
    expect(localStorage.getItem(`apg-sidebar:v1:${mode}:local`)).toBe("expanded");
   } finally {await act(async()=>root.unmount());container.remove();localStorage.clear();vi.unstubAllGlobals();}
  });

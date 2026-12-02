@@ -8,6 +8,7 @@ html.apg-desktop-active body {
 }
 .apg-desktop {
   --apg-sidebar-width: 200px;
+  --apg-rail-width: 58px;
   --workspace-surface: #fff;
   --workspace-panel: #f4f6f8;
   --workspace-field: #fff;
@@ -156,9 +157,30 @@ html.apg-desktop-active body {
 .apg-toolbar-heading { flex: 1; }
 .apg-sidebar-toggle { display: none; }
 @media (min-width: 761px) {
-  .apg-desktop-sidebar { width: var(--apg-sidebar-width); min-height: 0; overflow: hidden auto; }
-  .apg-desktop.is-sidebar-collapsed { grid-template-columns: 0px minmax(0, 1fr); }
-  .apg-desktop.is-sidebar-collapsed .apg-desktop-sidebar { visibility: hidden; transform: translateX(-100%); pointer-events: none; }
+  .apg-desktop-sidebar { min-height: 0; overflow: hidden auto; }
+  .apg-desktop.is-sidebar-collapsed { grid-template-columns: var(--apg-rail-width) minmax(0, 1fr); }
+  .is-sidebar-collapsed .apg-desktop-sidebar { gap: 10px; padding: 14px 6px 10px; scrollbar-width: none; }
+  .is-sidebar-collapsed .apg-workspace-groups { flex: none; overflow: visible; padding: 0; }
+  .is-sidebar-collapsed :is(.apg-workspace-group, .apg-sidebar-bottom) { border-top: 1px solid var(--workspace-line); padding-top: 5px; }
+  .is-sidebar-collapsed .apg-workspace-group:first-child { border-top: 0; padding-top: 0; }
+  .is-sidebar-collapsed .apg-workspace-group { margin-bottom: 5px; }
+  .is-sidebar-collapsed .apg-workspace-group nav { gap: 2px; }
+  .is-sidebar-collapsed .apg-sidebar-bottom { gap: 2px; }
+  .is-sidebar-collapsed .apg-desktop-sidebar :is(.apg-workspace-group > summary, nav button, .apg-team-nav, .apg-sidebar-bottom > button, .apg-sidebar-bottom > a) {
+    display: grid; place-items: center; width: 100%; min-height: 40px; padding: 0;
+    border-radius: 7px; position: relative;
+  }
+  .is-sidebar-collapsed .apg-desktop-sidebar :is(.apg-workspace-group > summary, nav button, .apg-team-nav, .apg-sidebar-bottom > button, .apg-sidebar-bottom > a):hover {
+    background: var(--workspace-accent-soft); color: var(--workspace-accent);
+  }
+  .is-sidebar-collapsed .apg-desktop-sidebar :is(.apg-workspace-group > summary, nav button, .apg-team-nav, .apg-sidebar-bottom > button, .apg-sidebar-bottom > a):focus-visible {
+    outline: 2px solid var(--workspace-accent); outline-offset: -2px;
+  }
+  .is-sidebar-collapsed :is(.apg-workspace-group > summary, .apg-workspace-group nav button, .apg-team-nav, .apg-sidebar-bottom > a, .apg-account-button) > span:not(.team-avatar) { display: none; }
+  .is-sidebar-collapsed .apg-workspace-group > summary > svg:last-child {
+    position: absolute; inset-inline-end: 2px; width: 9px; height: 9px;
+    color: var(--workspace-muted);
+  }
   .apg-sidebar-toggle {
     display: grid; place-items: center; flex: none; width: 36px; height: 36px;
     padding: 0; border: 1px solid var(--workspace-line); border-radius: 8px;
@@ -168,8 +190,6 @@ html.apg-desktop-active body {
 }
 @media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
   .apg-desktop { transition: grid-template-columns 180ms ease; }
-  .apg-desktop-sidebar { transition: transform 180ms ease, visibility 0s; }
-  .apg-desktop.is-sidebar-collapsed .apg-desktop-sidebar { transition: transform 180ms ease, visibility 0s 180ms; }
 }
 .apg-desktop-controls {
   display: flex;

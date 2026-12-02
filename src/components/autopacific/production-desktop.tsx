@@ -31,6 +31,8 @@ import {
   X,
   Users,
   UserRound,
+  UserRoundCog,
+  Video,
   ChevronDown,
 } from "lucide-react";
 import type { getTabletKioskData } from "@/lib/data/admin";
@@ -404,7 +406,7 @@ export function ProductionDesktop({
   const [controlsOpen, setControlsOpen] = useState(false);
   const [isMobileLayout, setIsMobileLayout] = useState(experience === "mobile");
   const [sidebarCollapsed, setSidebarCollapsed] = useDesktopSidebar(`apg-sidebar:v1:${mode}:${userId ?? "local"}`);
-  const hideSidebar = sidebarCollapsed && !isMobileLayout;
+  const compactSidebar = sidebarCollapsed && !isMobileLayout;
   const [campaignRefresh, setCampaignRefresh] = useState(0);
   const [viewing, setViewing] = useState<OpenRecord | null>(() => {
     const job = data.pipelineJobs.find((job) => job.id === requestedJobId);
@@ -747,23 +749,35 @@ export function ProductionDesktop({
     </label>)}
   </div> : null;
   return (
-    <main className={`apg-desktop theme-autopacific is-${theme} ${experience === "mobile" ? "is-mobile-app" : ""} ${hideSidebar ? "is-sidebar-collapsed" : ""} ${phoneCalendar ? "is-calendar-phone" : ""} ${space === "team" ? "is-team-calendar-phone" : ""}`}>
+    <main className={`apg-desktop theme-autopacific is-${theme} ${experience === "mobile" ? "is-mobile-app" : ""} ${compactSidebar ? "is-sidebar-collapsed" : ""} ${phoneCalendar ? "is-calendar-phone" : ""} ${space === "team" ? "is-team-calendar-phone" : ""}`}>
       <NotionAutoSync
         enabled={notionSyncEnabled}
         intervalMinutes={notionSyncIntervalMinutes}
       />
-      <aside id="production-workspace-sidebar" className="apg-desktop-sidebar" aria-label="Workspace sidebar" aria-hidden={hideSidebar ? true : undefined} inert={hideSidebar}>
-        <ProductionWordmark className="apg-desktop-wordmark" preload sizes="168px" />
-        <small>{marketing ? "MARKETING" : "PRODUCTION"}</small>
+      <aside id="production-workspace-sidebar" className="apg-desktop-sidebar" aria-label="Workspace sidebar">
+        {compactSidebar ? null : <>
+          <ProductionWordmark className="apg-desktop-wordmark" preload sizes="168px" />
+          <small>{marketing ? "MARKETING" : "PRODUCTION"}</small>
+        </>}
         <div className="apg-workspace-groups">
-          {(marketing ? ["videographer", "mine"] as const : ["mine"] as const).map(group => <details key={group} open={space === group} className="apg-workspace-group">
-            <summary>{group === "mine" ? <UserRound size={15} /> : <BriefcaseBusiness size={15} />} {group === "mine" ? "My Space" : "Videographer"}<ChevronDown size={14} /></summary>
-            <nav aria-label={`${group === "mine" ? "My Space" : "Videographer"} pages`}>{workspaceViews(mode, true, true, true).map(key => <button type="button" key={key} aria-current={space === group && view === key ? "page" : undefined} onClick={() => { select(key); chooseSpace(group); }}>
-              {key === "jobs" ? <BriefcaseBusiness size={17} /> : key === "pipeline" ? <ListTodo size={17} /> : key === "campaigns" ? <FolderKanban size={17} /> : key === "calendar" ? <CalendarDays size={17} /> : key === "map" ? <MapPin size={17}/> : <Sun size={17} />}<span>{key === "pipeline" ? "Tasks" : key[0].toUpperCase() + key.slice(1)}</span>
-            </button>)}</nav>
-          </details>)}
-          <button type="button" className="apg-team-nav" aria-current={space === "team" ? "page" : undefined} onClick={() => { select("calendar"); chooseSpace("team"); }}><Users size={18} /> Team calendar</button>
-          {!marketing && team?.canManage ? <button type="button" className="apg-team-nav" onClick={() => setManageTeam(true)}><Users size={18} /> Manage team</button> : null}
+          {(marketing ? ["videographer", "mine"] as const : ["mine"] as const).map(group => {
+            const groupLabel = group === "mine" ? "My Space" : "Videographer";
+            return <details key={group} open={space === group} className="apg-workspace-group">
+              <summary aria-label={groupLabel} title={compactSidebar ? groupLabel : undefined}>
+                {group === "mine" ? <UserRound size={16} aria-hidden="true" /> : <Video size={16} aria-hidden="true" />}
+                <span>{groupLabel}</span><ChevronDown size={14} aria-hidden="true" />
+              </summary>
+              <nav aria-label={`${groupLabel} pages`}>{workspaceViews(mode, true, true, true).map(key => {
+                const pageLabel = key === "pipeline" ? "Tasks" : key[0].toUpperCase() + key.slice(1);
+                return <button type="button" key={key} aria-label={pageLabel} title={compactSidebar ? `${groupLabel} · ${pageLabel}` : undefined}
+                  aria-current={space === group && view === key ? "page" : undefined} onClick={() => { select(key); chooseSpace(group); }}>
+                  {key === "jobs" ? <BriefcaseBusiness size={17} /> : key === "pipeline" ? <ListTodo size={17} /> : key === "campaigns" ? <FolderKanban size={17} /> : key === "calendar" ? <CalendarDays size={17} /> : key === "map" ? <MapPin size={17}/> : <Sun size={17} />}<span>{pageLabel}</span>
+                </button>;
+              })}</nav>
+            </details>;
+          })}
+          <button type="button" className="apg-team-nav" aria-label="Team calendar" title={compactSidebar ? "Team calendar" : undefined} aria-current={space === "team" ? "page" : undefined} onClick={() => { select("calendar"); chooseSpace("team"); }}><Users size={18} /><span>Team calendar</span></button>
+          {!marketing && team?.canManage ? <button type="button" className="apg-team-nav" aria-label="Manage team" title={compactSidebar ? "Manage team" : undefined} onClick={() => setManageTeam(true)}><UserRoundCog size={18} /><span>Manage team</span></button> : null}
         </div>
         <nav aria-label="Workspace pages" className="apg-mobile-bottom-nav">
           {workspaceViews(mode, true, true, true).map((key) => (
@@ -793,16 +807,16 @@ export function ProductionDesktop({
           ))}
         </nav>
         <div className="apg-sidebar-bottom">
-          <button type="button" className="apg-account-button" onClick={() => setMyAccount(true)}><TeamAvatar member={team?.members.find(member => member.user_id === team.userId)} name="My Account" url={team?.selfAvatarUrl} /> My Account</button>
-          <Link href={`/autopacific/security?next=${marketing ? "/marketing" : "/autopacific"}`}><ShieldCheck size={16} /> Account security</Link>
+          <button type="button" className="apg-account-button" aria-label="My Account" title={compactSidebar ? "My Account" : undefined} onClick={() => setMyAccount(true)}><TeamAvatar member={team?.members.find(member => member.user_id === team.userId)} name="My Account" url={team?.selfAvatarUrl} /><span>My Account</span></button>
+          <Link href={`/autopacific/security?next=${marketing ? "/marketing" : "/autopacific"}`} aria-label="Account security" title={compactSidebar ? "Account security" : undefined}><ShieldCheck size={16} /><span>Account security</span></Link>
           {!marketing ? (
-            <Link href="/autopacific?display=kiosk">
-              <Monitor size={16} /> Kiosk display
+            <Link href="/autopacific?display=kiosk" aria-label="Kiosk display" title={compactSidebar ? "Kiosk display" : undefined}>
+              <Monitor size={16} /><span>Kiosk display</span>
             </Link>
           ) : null}
           <AutopacificSignOutButton
             destination={marketing ? "/marketing" : "/autopacific"}
-            showLabel
+            showLabel={!compactSidebar}
           />
         </div>
       </aside>
@@ -1078,6 +1092,7 @@ export function ProductionDesktop({
               todayOnly={view === "today"}
               mobile={isMobileLayout}
               marketing={marketing}
+              showWeekends={marketing && compactSidebar}
               personalTools={space === "mine"}
               readOnly={space === "team"}
               onOpenItem={openItem}

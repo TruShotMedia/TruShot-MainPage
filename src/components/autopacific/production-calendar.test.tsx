@@ -100,6 +100,34 @@ it("opens the next workweek on desktop when today is Saturday but keeps the pane
   expect(container.querySelector(".timetable-current-time")).toBeNull();
 });
 
+it("shows Marketing weekend bookings and preserves the week when returning to weekdays", async () => {
+  const fixture = { ...data, calendarEvents: [...data.calendarEvents,
+    event("Saturday shoot", "10:00", "11:00", "2026-11-14"),
+    event("Sunday post", "11:00", "12:00", "2026-11-15"),
+  ] };
+  const renderWeek = async (showWeekends: boolean) => {
+    await act(async () => root.render(<ProductionCalendar data={fixture} today="2026-11-10" marketing showWeekends={showWeekends} {...callbacks} />));
+  };
+  const headings = () => [...container.querySelectorAll(".timetable-day-labels strong")].map(label => label.textContent);
+  const selectedDate = () => container.querySelector<HTMLInputElement>('[aria-label="Schedule date"]')?.value;
+  await renderWeek(true);
+  expect(headings().slice(-2)).toEqual(["Sat 14 Nov", "Sun 15 Nov"]);
+  expect(container.textContent).toContain("Saturday shoot");
+  expect(container.textContent).toContain("Sunday post");
+  await click('[aria-label="Sunday 15 November 2026"]');
+  expect(selectedDate()).toBe("2026-11-15");
+  await click('[aria-label="Next schedule period"]');
+  expect(headings().slice(-2)).toEqual(["Sat 21 Nov", "Sun 22 Nov"]);
+  await click('[aria-label="Previous schedule period"]');
+  await renderWeek(false);
+  expect(headings()).toEqual(["Mon 9 Nov", "Tue 10 Nov", "Wed 11 Nov", "Thu 12 Nov", "Fri 13 Nov"]);
+  expect(selectedDate()).toBe("2026-11-13");
+  expect(container.textContent).not.toContain("Saturday shoot");
+  expect(container.querySelector('[aria-label="Sunday 15 November 2026"]')).toBeNull();
+  await renderWeek(true);
+  expect(selectedDate()).toBe("2026-11-15");
+});
+
 it.each([false, true])("tracks the Brisbane minute within the current Week grid (marketing=%s)", async marketing => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-10T04:20:00Z"));

@@ -7,12 +7,12 @@ import { CalendarWeatherCredit, CalendarWeatherDetails, useCalendarWeather, Weat
 import { CalendarTeamMarker, useCalendarTeamColors } from "@/components/shared/calendar-team-colors";
 import { calendarTeamAttributes } from "@/lib/team-calendar-colors";
 import { workingHoursTime } from "@/lib/calendar-working-hours";
-import { calendarWeekdayMonth } from "@/lib/calendar-weekdays";
+import { calendarFullMonth, calendarWeekdayMonth, WORKWEEK_DAYS } from "@/lib/calendar-weekdays";
 import { WEATHER_LOCATIONS, type WeatherLocationKey } from "@/lib/calendar-weather";
 import type { CalendarItem, CalendarJob, CalendarTask } from "@/lib/types";
 import styles from "./production-week-panel.module.css";
 
-const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function clockLabel(value: string) {
   const [hour, minute] = value.split(":").map(Number);
@@ -25,8 +25,9 @@ function MiniMonth({ selected, today, weekDates, onSelect }: {
   const anchorMonth = selected.slice(0, 7);
   const [browse, setBrowse] = useState<{ anchor: string; month: string } | null>(null);
   const month = browse?.anchor === anchorMonth ? browse.month : anchorMonth;
+  const fullWeek = weekDates.length > WORKWEEK_DAYS;
   const first = useMemo(() => parseISO(`${month}-01`), [month]);
-  const days = useMemo(() => calendarWeekdayMonth(`${month}-01`), [month]);
+  const days = useMemo(() => (fullWeek ? calendarFullMonth : calendarWeekdayMonth)(`${month}-01`), [month, fullWeek]);
   function step(amount: -1 | 1) {
     setBrowse({ anchor: anchorMonth, month: format(addMonths(first, amount), "yyyy-MM") });
   }
@@ -37,7 +38,7 @@ function MiniMonth({ selected, today, weekDates, onSelect }: {
       <button type="button" aria-label="Next month" onClick={() => step(1)}><ChevronRight size={16} aria-hidden="true" /></button>
     </div>
     <div className={styles.monthGrid}>
-      {weekdays.map(day => <span key={day} className={styles.weekday} aria-hidden="true">{day}</span>)}
+      {weekdays.slice(0, weekDates.length).map(day => <span key={day} className={styles.weekday} aria-hidden="true">{day}</span>)}
       {days.map(date => <button key={date} type="button" className={styles.date}
         data-outside={date.slice(0, 7) !== month || undefined}
         data-in-week={weekDates.includes(date) || undefined}

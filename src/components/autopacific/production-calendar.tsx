@@ -17,7 +17,7 @@ import { videographerWorkingHours, workingHoursTime } from "@/lib/calendar-worki
 import styles from "./production-hybrid.module.css";
 import weekStyles from "./production-week-panel.module.css";
 import { calendarViewStorageKey } from "@/lib/calendar-view-memory";
-import { calendarWeekdayOnOrAfter, calendarWorkweek } from "@/lib/calendar-weekdays";
+import { calendarFullWeek, calendarWorkweek, WORKWEEK_DAYS } from "@/lib/calendar-weekdays";
 import { useCalendarViewMemory } from "@/components/shared/use-calendar-view-memory";
 import { useProductionTeam } from "./team-context";
 import { CalendarTeamColorsProvider, CalendarTeamMarker, useCalendarTeamColors } from "@/components/shared/calendar-team-colors";
@@ -251,6 +251,7 @@ export function ProductionCalendar({
   todayOnly = false,
   mobile = false,
   marketing,
+  showWeekends = false,
   personalTools = false,
   readOnly = false,
   onOpenItem,
@@ -265,6 +266,7 @@ export function ProductionCalendar({
   todayOnly?: boolean;
   mobile?: boolean;
   marketing: boolean;
+  showWeekends?: boolean;
   personalTools?: boolean;
   readOnly?: boolean;
   onOpenItem: (item: CalendarItem) => void;
@@ -281,7 +283,14 @@ export function ProductionCalendar({
     readOnly ? "team" : personalTools ? "mine" : "videographer", mobile);
   const [view, rememberView] = useCalendarViewMemory(todayOnly || mobile ? null : memoryKey, today, todayOnly ? "day" : "week");
   const { mode, anchor: calendarAnchor } = view;
-  const date = mode === "week" ? calendarWeekdayOnOrAfter(view.date) : view.date;
+  const dates = useMemo(() => {
+    if (mode !== "week") return [view.date];
+    if (!marketing) return calendarWorkweek(view.date);
+    const week = calendarFullWeek(view.date);
+    return showWeekends ? week : week.slice(0, WORKWEEK_DAYS);
+  }, [mode, marketing, showWeekends, view.date]);
+  // Marketing stays on the same week when a selected weekend day is hidden.
+  const date = dates.includes(view.date) ? view.date : marketing ? dates[dates.length - 1] : dates[0];
   function setDate(value: string) { rememberView({ date: value }); }
   function selectDate(value: string) {
     const first = format(startOfWeek(parseISO(calendarAnchor), { weekStartsOn: 1 }), "yyyy-MM-dd");
@@ -314,7 +323,6 @@ export function ProductionCalendar({
     else if (source.entity_type === "flight-event") onOpenFlight(source);
     else onOpenItem(source);
   }
-  const dates = useMemo(() => mode === "week" ? calendarWorkweek(date) : [date], [mode, date]);
   const weatherLocation = marketing ? "melbourne-city" : "brisbane-city";
   const range = data.calendarJobs.filter(
     (job) => job.status_label.toLowerCase() !== "planning",
@@ -424,7 +432,7 @@ export function ProductionCalendar({
         {mode === "hybrid" ? <ProductionDayPane data={schedule} date={date} today={today} currentTime={currentTime} onSelectDate={selectDate} onOpen={open} /> : null}
         </div>
       ) : mode === "week" ? (
-        <section className={weekStyles.layout} aria-label="Production calendar">
+        <section className={weekStyles.layout} data-full-week={dates.length > WORKWEEK_DAYS || undefined} aria-label="Production calendar">
           <TimedSchedule data={schedule} dates={dates} today={today} onOpen={open} calendarWeek currentTime={currentTime} />
           <ProductionWeekPanel jobs={data.calendarJobs} tasks={data.calendarTasks} today={today} currentTime={currentTime}
             selected={date} weekDates={dates} location={weatherLocation} onOpenItem={onOpenItem} onSelect={setDate} />
