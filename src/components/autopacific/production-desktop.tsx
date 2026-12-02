@@ -1092,7 +1092,7 @@ export function ProductionDesktop({
               todayOnly={view === "today"}
               mobile={isMobileLayout}
               marketing={marketing}
-              showWeekends={marketing && compactSidebar}
+              showWeekends={compactSidebar}
               personalTools={space === "mine"}
               readOnly={space === "team"}
               onOpenItem={openItem}

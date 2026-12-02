@@ -17,7 +17,7 @@ import { videographerWorkingHours, workingHoursTime } from "@/lib/calendar-worki
 import styles from "./production-hybrid.module.css";
 import weekStyles from "./production-week-panel.module.css";
 import { calendarViewStorageKey } from "@/lib/calendar-view-memory";
-import { calendarFullWeek, calendarWorkweek, WORKWEEK_DAYS } from "@/lib/calendar-weekdays";
+import { calendarFullWeek, WORKWEEK_DAYS } from "@/lib/calendar-weekdays";
 import { useCalendarViewMemory } from "@/components/shared/use-calendar-view-memory";
 import { useProductionTeam } from "./team-context";
 import { CalendarTeamColorsProvider, CalendarTeamMarker, useCalendarTeamColors } from "@/components/shared/calendar-team-colors";
@@ -285,12 +285,11 @@ export function ProductionCalendar({
   const { mode, anchor: calendarAnchor } = view;
   const dates = useMemo(() => {
     if (mode !== "week") return [view.date];
-    if (!marketing) return calendarWorkweek(view.date);
     const week = calendarFullWeek(view.date);
     return showWeekends ? week : week.slice(0, WORKWEEK_DAYS);
-  }, [mode, marketing, showWeekends, view.date]);
-  // Marketing stays on the same week when a selected weekend day is hidden.
-  const date = dates.includes(view.date) ? view.date : marketing ? dates[dates.length - 1] : dates[0];
+  }, [mode, showWeekends, view.date]);
+  // Use Friday as the visible selection when a weekend day in this week is hidden.
+  const date = dates.includes(view.date) ? view.date : dates[dates.length - 1];
   function setDate(value: string) { rememberView({ date: value }); }
   function selectDate(value: string) {
     const first = format(startOfWeek(parseISO(calendarAnchor), { weekStartsOn: 1 }), "yyyy-MM-dd");

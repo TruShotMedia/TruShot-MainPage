@@ -9,11 +9,6 @@ export function calendarWeekdayOnOrAfter(anchor: string) {
   return isWeekend(date) ? dateKey(addBusinessDays(date, 1)) : anchor;
 }
 
-export function calendarWorkweek(anchor: string) {
-  const first = startOfWeek(parseISO(calendarWeekdayOnOrAfter(anchor)), monday);
-  return Array.from({ length: WORKWEEK_DAYS }, (_, index) => dateKey(addDays(first, index)));
-}
-
 export function calendarFullWeek(anchor: string) {
   const first = startOfWeek(parseISO(anchor), monday);
   return Array.from({ length: 7 }, (_, index) => dateKey(addDays(first, index)));

@@ -108,7 +108,7 @@ describe("shared desktop workspace",()=>{
    expect(sidebar.hasAttribute("aria-hidden")).toBe(false);
    expect(sidebar.querySelector(".apg-desktop-wordmark")).toBeNull();
    expect(container.querySelector('[aria-label="Production calendar"]')).not.toBeNull();
-   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(mode === "marketing" ? 7 : 5);
+   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(7);
    const jobs = sidebar.querySelector<HTMLButtonElement>('details[open] [aria-label="Jobs"]')!;
    expect(jobs.title).toBe("My Space · Jobs");
    await act(async()=>jobs.click());
@@ -116,7 +116,7 @@ describe("shared desktop workspace",()=>{
    expect(jobs.getAttribute("aria-current")).toBe("page");
    await act(async()=>sidebar.querySelector<HTMLButtonElement>('[aria-label="Team calendar"]')!.click());
    expect(container.querySelector("h1")?.textContent).toBe("Team calendar");
-   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(mode === "marketing" ? 7 : 5);
+   expect(container.querySelectorAll(".timetable-day-labels strong")).toHaveLength(7);
    await act(async()=>root.render(null));await act(async()=>root.render(workspace));
    expect(container.querySelector('[aria-label="Expand sidebar"]')?.getAttribute("aria-expanded")).toBe("false");
    await act(async()=>container.querySelector<HTMLButtonElement>('[aria-label="Expand sidebar"]')!.click());

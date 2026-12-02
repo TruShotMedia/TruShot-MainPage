@@ -93,20 +93,24 @@ it("uses the mini month to jump weeks without changing what counts as today", as
   expect(weather).toHaveBeenLastCalledWith("2026-11-10", "2026-11-10", "brisbane-city");
 });
 
-it("opens the next workweek on desktop when today is Saturday but keeps the panel date", async () => {
-  await act(async () => root.render(<ProductionCalendar data={data} today="2026-11-14" marketing={false} {...callbacks} />));
-  expect(container.querySelector(".timetable-day-labels strong")?.textContent).toBe("Mon 16 Nov");
+it.each([false, true])("keeps the same week when today is Saturday (marketing=%s)", async marketing => {
+  await act(async () => root.render(<ProductionCalendar data={data} today="2026-11-14" marketing={marketing} {...callbacks} />));
+  expect(container.querySelector(".timetable-day-labels strong")?.textContent).toBe("Mon 9 Nov");
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Schedule date"]')?.value).toBe("2026-11-13");
   expect(container.querySelector('[aria-label="Today at a glance"]')?.textContent).toContain("Today · Sat 14 Nov");
   expect(container.querySelector(".timetable-current-time")).toBeNull();
+  await act(async () => root.render(<ProductionCalendar data={data} today="2026-11-14" marketing={marketing} showWeekends {...callbacks} />));
+  expect(container.querySelector('.timetable-day-labels strong[aria-current="date"]')?.textContent).toBe("Sat 14 Nov");
+  expect(container.querySelector<HTMLInputElement>('[aria-label="Schedule date"]')?.value).toBe("2026-11-14");
 });
 
-it("shows Marketing weekend bookings and preserves the week when returning to weekdays", async () => {
+it.each([false, true])("shows weekend bookings and keeps the week when returning to weekdays (marketing=%s)", async marketing => {
   const fixture = { ...data, calendarEvents: [...data.calendarEvents,
     event("Saturday shoot", "10:00", "11:00", "2026-11-14"),
     event("Sunday post", "11:00", "12:00", "2026-11-15"),
   ] };
   const renderWeek = async (showWeekends: boolean) => {
-    await act(async () => root.render(<ProductionCalendar data={fixture} today="2026-11-10" marketing showWeekends={showWeekends} {...callbacks} />));
+    await act(async () => root.render(<ProductionCalendar data={fixture} today="2026-11-10" marketing={marketing} showWeekends={showWeekends} {...callbacks} />));
   };
   const headings = () => [...container.querySelectorAll(".timetable-day-labels strong")].map(label => label.textContent);
   const selectedDate = () => container.querySelector<HTMLInputElement>('[aria-label="Schedule date"]')?.value;
