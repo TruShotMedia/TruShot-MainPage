@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   keywords: [],
   alternates: { canonical: "/dining-room-tv" },
   icons: { icon: "/dining-room-tv-mark.svg", apple: "/dining-room-tv-mark.svg" },
+  appleWebApp: { capable: true, title: "Dining Room TV", statusBarStyle: "default" },
 };
 export const viewport: Viewport = { themeColor: "#eaf6ff", width: "device-width", initialScale: 1 };
 export default function Page() { return <DiningRoomDisplay />; }

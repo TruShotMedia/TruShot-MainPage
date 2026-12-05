@@ -1,3 +1,4 @@
+-- Applied to the linked project as migration 20261205004034.
 begin;
 
 create table public.website_dining_tv_settings (
