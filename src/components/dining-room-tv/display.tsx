@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LockKeyhole, Maximize, Monitor, Pause, Play } from "lucide-react";
-import { TV_API_PATH, TV_SLIDES, tvPhotoUrl, type TvBooking, type TvSnapshot } from "@/lib/dining-room-tv";
+import { TV_API_PATH, TV_SLIDES, type TvBooking, type TvSnapshot } from "@/lib/dining-room-tv";
+import { TV_REQUEST_TIMEOUT_MS } from "@/lib/dining-room-tv-photo-cache";
+import { useTvPhoto } from "./use-tv-photo";
 import styles from "./display.module.css";
 
 const zone = "Australia/Brisbane";
@@ -16,12 +18,14 @@ const timeLabel = (value: TvBooking) => value.time ? time.format(dateTime(value.
 const pageSize = 6;
 const refreshMs = 120_000;
 
-function Photo({ item }: { item: TvSnapshot["photos"][number] | undefined }) {
+function Photo({ item, src }: { item: TvSnapshot["photos"][number] | undefined; src: string | null | undefined }) {
   const [failed, setFailed] = useState(false);
-  if (!item || failed) return <div className={styles.photoEmpty}><ImageIcon size={42} aria-hidden="true" /><span>{failed ? "This photo is temporarily unavailable" : "Your photos will appear here"}</span></div>;
+  if (!item || !src || failed) return <div className={styles.photoEmpty}><ImageIcon size={42} aria-hidden="true" />
+    <span>{!item ? "Your photos will appear here" : failed || src === null ? "This photo is temporarily unavailable" : "Loading photo…"}</span>
+  </div>;
   return <div className={styles.photo}>
     {/* eslint-disable-next-line @next/next/no-img-element -- The private, cookie-gated original must not use the public image optimizer. */}
-    <img src={tvPhotoUrl(item.id)} width={item.width} height={item.height} alt="" onError={() => setFailed(true)} />
+    <img src={src} width={item.width} height={item.height} alt="" onError={() => setFailed(true)} />
   </div>;
 }
 
@@ -59,38 +63,8 @@ export function DiningRoomDisplay() {
   const [position, setPosition] = useState(0);
   const [paused, setPaused] = useState(false);
   const [stale, setStale] = useState(false);
-
-  const refresh = useCallback(async (signal?: AbortSignal) => {
-    try {
-      const response = await fetch(TV_API_PATH, { cache: "no-store", signal });
-      if (response.status === 401 || response.status === 403) {
-        setState({ status: "locked" });
-        setPosition(0);
-        setStale(false);
-      } else if (response.ok) {
-        const snapshot: TvSnapshot = await response.json();
-        if (signal?.aborted) return;
-        setState({ status: "open", snapshot });
-        setStale(false);
-      } else throw new Error();
-    } catch {
-      if (signal?.aborted) return;
-      setState(current => current.status === "starting" ? { status: "locked" } : current);
-      setStale(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const update = () => { setNow(new Date()); };
-    update();
-    const clock = window.setInterval(update, 10_000);
-    const reconnect = () => { void refresh(controller.signal); };
-    reconnect();
-    const poll = window.setInterval(reconnect, refreshMs);
-    window.addEventListener("online", reconnect);
-    return () => { controller.abort(); window.clearInterval(clock); window.clearInterval(poll); window.removeEventListener("online", reconnect); };
-  }, [refresh]);
+  const refreshTask = useRef<{ controller: AbortController; promise: Promise<void> } | null>(null);
+  const refreshBlocked = useRef(false);
 
   const snapshot = state.status === "open" ? state.snapshot : null;
   const slides = snapshot?.slides.filter(id => id !== "photos" || snapshot.photos.length > 0) ?? [];
@@ -100,6 +74,61 @@ export function DiningRoomDisplay() {
   const active = slides[index];
   const pictureIndex = snapshot?.photos.length ? ((cycle % snapshot.photos.length) + snapshot.photos.length) % snapshot.photos.length : 0;
   const picture = snapshot?.photos[pictureIndex];
+  const { src: photoSrc, clear: clearPhotoCache } = useTvPhoto(snapshot?.photos, pictureIndex);
+
+  const cancelRefresh = useCallback(() => {
+    const task = refreshTask.current;
+    refreshTask.current = null;
+    task?.controller.abort();
+  }, []);
+
+  const refresh = useCallback(() => {
+    if (refreshBlocked.current) return Promise.resolve();
+    if (refreshTask.current) return refreshTask.current.promise;
+    const controller = new AbortController();
+    const isCurrent = () => refreshTask.current?.controller === controller;
+    const promise = Promise.resolve().then(async () => {
+      if (!isCurrent()) return;
+      const timeout = window.setTimeout(() => controller.abort(), TV_REQUEST_TIMEOUT_MS);
+      try {
+        const response = await fetch(TV_API_PATH, { cache: "no-store", signal: controller.signal });
+        if (!isCurrent()) return;
+        if (response.status === 401 || response.status === 403) {
+          refreshBlocked.current = true;
+          clearPhotoCache();
+          setState({ status: "locked" });
+          setPosition(0);
+          setStale(false);
+        } else if (response.ok) {
+          const snapshot: TvSnapshot = await response.json();
+          if (!isCurrent()) return;
+          setState({ status: "open", snapshot });
+          setStale(false);
+        } else throw new Error();
+      } catch {
+        if (!isCurrent()) return;
+        setState(current => current.status === "starting" ? { status: "locked" } : current);
+        setStale(true);
+      } finally {
+        window.clearTimeout(timeout);
+        if (isCurrent()) refreshTask.current = null;
+      }
+    });
+    refreshTask.current = { controller, promise };
+    return promise;
+  }, [clearPhotoCache]);
+
+  useEffect(() => {
+    const update = () => { setNow(new Date()); };
+    update();
+    const clock = window.setInterval(update, 10_000);
+    const reconnect = () => { void refresh(); };
+    reconnect();
+    const poll = window.setInterval(reconnect, refreshMs);
+    window.addEventListener("online", reconnect);
+    return () => { cancelRefresh(); window.clearInterval(clock); window.clearInterval(poll); window.removeEventListener("online", reconnect); };
+  }, [cancelRefresh, refresh]);
+
   const duration = snapshot ? snapshot.seconds * 1000 : 0;
   useEffect(() => {
     if (!duration || paused) return;
@@ -110,21 +139,32 @@ export function DiningRoomDisplay() {
   async function unlock(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const password = new FormData(event.currentTarget).get("password");
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), TV_REQUEST_TIMEOUT_MS);
     setSubmitting(true); setError("");
     try {
-      const response = await fetch(TV_API_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+      const response = await fetch(TV_API_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }), signal: controller.signal });
       if (!response.ok) throw new Error((await response.json()).error || "Try again.");
+      cancelRefresh();
+      refreshBlocked.current = false;
       await refresh();
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Unable to connect. Try again."); }
-    finally { setSubmitting(false); }
+    } catch (failure) { setError(!controller.signal.aborted && failure instanceof Error ? failure.message : "Unable to connect. Try again."); }
+    finally { window.clearTimeout(timeout); setSubmitting(false); }
   }
 
   async function lock() {
+    refreshBlocked.current = true;
+    cancelRefresh();
+    clearPhotoCache();
+    setState({ status: "locked" }); setError(""); setPosition(0); setPaused(false); setStale(false);
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), TV_REQUEST_TIMEOUT_MS);
+    setSubmitting(true);
     try {
-      const response = await fetch(TV_API_PATH, { method: "DELETE" });
+      const response = await fetch(TV_API_PATH, { method: "DELETE", signal: controller.signal });
       if (!response.ok) throw new Error();
-      setState({ status: "locked" }); setError(""); setPosition(0); setPaused(false);
-    } catch { setStale(true); }
+    } catch { setError("Display hidden. The TV could not finish signing out while offline."); }
+    finally { window.clearTimeout(timeout); setSubmitting(false); }
   }
 
   if (!snapshot) return <main className={`${styles.tv} ${styles.lockScreen}`}>
@@ -159,7 +199,7 @@ export function DiningRoomDisplay() {
     <header className={styles.mast}><span>Dining Room TV</span><span suppressHydrationWarning>{date.format(moment)} <b>{clockText}</b></span></header>
     <div className={styles.stage} key={active}>
       {active === "dashboard" ? <div className={styles.split}>
-        <div className={styles.feature}><Photo key={picture?.id ?? "empty"} item={picture} /></div>
+        <div className={styles.feature}><Photo key={photoSrc ?? picture?.id ?? "empty"} item={picture} src={photoSrc} /></div>
         <section className={styles.today}>
           <span className={styles.sectionTag}>Today in Brisbane</span>
           <h1 className={styles.dashboardTime}>{clockText}</h1>
@@ -171,7 +211,7 @@ export function DiningRoomDisplay() {
         <div className={styles.weekHeading}><h1>Week ahead</h1><span>{day.format(dateTime(snapshot.today))}{agendaPages > 1 ? ` · ${agendaIndex + 1} / ${agendaPages}` : ""}</span></div>
         <WeekRibbon snapshot={snapshot} />
         <Agenda bookings={agenda} empty={empty} />
-      </section> : active === "photos" ? <div className={styles.gallery}><Photo key={picture?.id ?? "empty"} item={picture} /></div>
+      </section> : active === "photos" ? <div className={styles.gallery}><Photo key={photoSrc ?? picture?.id ?? "empty"} item={picture} src={photoSrc} /></div>
       : <section className={styles.clock}><span>Brisbane</span><h1>{clockText}</h1><p>{date.format(moment)}</p></section>}
     </div>
     <footer className={styles.controls}>
