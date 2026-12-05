@@ -3,10 +3,17 @@
   --cloud: #f8fcff;
   --sky: #c4e7ff;
   --ink: #13334b;
-  --quiet: #466781;
-  --blue: #256b9a;
+  --quiet: #304c60;
+  --blue: #174e76;
+  --on-blue: #fff;
   --frame: #d3e7f4;
+  --photo-mat: #d4e9f8;
+  --dot: #82a9c4;
+  --login-card: #fff;
+  --input-border: #a7c7dc;
   --margin: clamp(16px, 3vw, 64px);
+  position: relative;
+  isolation: isolate;
   min-height: 100svh;
   height: 100dvh;
   margin: 0;
@@ -18,6 +25,32 @@
   background: var(--ice);
   color-scheme: light;
   font-family: "Avenir Next", Avenir, system-ui, sans-serif;
+}
+/* Use a dark fallback before the kiosk clock is available to avoid a bright startup flash. */
+.tv:not([data-tv-theme="light"]) {
+  --ice: #0a111e;
+  --cloud: #121f30;
+  --sky: #20384d;
+  --ink: #f0f7fd;
+  --quiet: #c5d8e8;
+  --blue: #b9e9fa;
+  --on-blue: #0a1825;
+  --frame: #2b4257;
+  --photo-mat: #142335;
+  --dot: #6e8ba5;
+  --login-card: var(--cloud);
+  --input-border: #6e8ba5;
+  color-scheme: dark;
+}
+/* Dim the photos as well as the UI, without filtering the whole slide tree. */
+.tv::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  background: #000;
+  opacity: var(--tv-dim, 0);
+  pointer-events: none;
 }
 .tv *, .tv *::before, .tv *::after { box-sizing: border-box; }
 .tv button, .tv input { font: inherit; }
@@ -33,7 +66,7 @@
 .slide[data-slide-active="false"] { visibility: hidden; pointer-events: none; }
 .split { height: 100%; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: clamp(14px, 2vw, 42px); }
 .feature, .gallery { position: relative; width: 100%; min-width: 0; min-height: 0; background: var(--sky); border-radius: clamp(18px, 2.2vw, 46px); overflow: hidden; }
-.gallery { height: 100%; background: #d4e9f8; }
+.gallery { height: 100%; background: var(--photo-mat); }
 .photo, .photoEmpty { position: absolute; inset: 0; }
 .photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: center; }
 .photoEmpty { display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--blue); font-size: clamp(14px, 1.3vw, 24px); text-align: center; }
@@ -73,18 +106,27 @@
 .dots button, .tools button { display: grid; place-items: center; color: var(--quiet); background: transparent; border: 0; border-radius: 8px; padding: 6px; min-width: 30px; min-height: 30px; }
 .tools button:hover, .dots button:hover { background: var(--sky); color: var(--ink); }
 .tools svg { width: 16px; height: 16px; }
-.dots button::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 20px; background: #82a9c4; }
+.dots button::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 20px; background: var(--dot); }
 .dots button[aria-current]::before { background: var(--blue); width: 17px; }
 .lockScreen { place-items: center; grid-template: 1fr / 1fr; }
-.unlock { width: min(100%, 460px); border: 1px solid var(--frame); border-radius: 26px; padding: clamp(20px, 4vw, 42px); background: white; display: grid; gap: 13px; }
+.unlock { width: min(100%, 460px); border: 1px solid var(--frame); border-radius: 26px; padding: clamp(20px, 4vw, 42px); background: var(--login-card); display: grid; gap: 13px; }
 .unlockIcon { width: 54px; height: 54px; display: grid; place-items: center; background: var(--ice); color: var(--blue); border-radius: 16px; }
 .unlock h1 { font-size: clamp(26px, 4vw, 40px); letter-spacing: -.055em; }
 .unlock p { color: var(--quiet); }
 .unlock label { margin-top: 10px; font-size: 14px; font-weight: 700; }
-.unlock input { width: 100%; min-height: 46px; border: 1px solid #a7c7dc; border-radius: 10px; padding: 8px 12px; color: var(--ink); background: var(--cloud); }
-.unlock button { min-height: 46px; display: flex; gap: 8px; justify-content: center; align-items: center; border: 0; border-radius: 10px; background: var(--blue); color: white; font-weight: 700; }
+.unlock input { width: 100%; min-height: 46px; border: 1px solid var(--input-border); border-radius: 10px; padding: 8px 12px; color: var(--ink); background: var(--cloud); }
+.unlock button { min-height: 46px; display: flex; gap: 8px; justify-content: center; align-items: center; border: 0; border-radius: 10px; background: var(--blue); color: var(--on-blue); font-weight: 700; }
 .notice { font-size: 13px; }
 @media (prefers-reduced-motion: no-preference) {
+  .tv::after { transition: opacity 2s ease; }
+  .tv[data-tv-theme], .feature, .gallery, .today, .week, .clock, .weekRibbon li, .weekRibbon li small,
+  .unlock, .unlockIcon, .unlock input, .unlock button {
+    transition: background-color 1.25s ease, border-color 1.25s ease, color 1.25s ease;
+  }
+  .mast, .mast span:first-child, .mast b, .controls, .sectionTag, .clock > span, .clock p, .todayDate,
+  .when, .when span, .booking span, .agendaEmpty, .more, .weekHeading span, .weekRibbon li strong, .photoEmpty {
+    transition: color 1.25s ease;
+  }
   .slide[data-slide-active="true"] { animation: arrive 440ms ease both; }
   @keyframes arrive { from { opacity: .55; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 }

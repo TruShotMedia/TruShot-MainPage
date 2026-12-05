@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LockKeyhole, Maximize, Monitor, Pause, Play } from "lucide-react";
 import { TV_API_PATH, TV_SLIDES, type TvBooking, type TvSlide, type TvSnapshot } from "@/lib/dining-room-tv";
 import { TV_REQUEST_TIMEOUT_MS } from "@/lib/dining-room-tv-photo-cache";
+import { getTvLighting } from "./lighting";
 import { useTvPhoto } from "./use-tv-photo";
 import styles from "./display.module.css";
 
@@ -107,6 +108,11 @@ export function DiningRoomDisplay() {
   const refreshTask = useRef<{ controller: AbortController; promise: Promise<void> } | null>(null);
   const refreshBlocked = useRef(false);
 
+  const lighting = now ? getTvLighting(now) : undefined;
+  const lightingProps = {
+    "data-tv-theme": lighting?.theme,
+    style: lighting ? { "--tv-dim": lighting.dim } as CSSProperties : undefined,
+  };
   const snapshot = state.status === "open" ? state.snapshot : null;
   const slides = snapshot?.slides.filter(id => id !== "photos" || snapshot.photos.length > 0) ?? [];
   if (!slides.length && snapshot) slides.push("clock");
@@ -168,8 +174,15 @@ export function DiningRoomDisplay() {
     const reconnect = () => { void refresh(); };
     reconnect();
     const poll = window.setInterval(reconnect, refreshMs);
+    document.addEventListener("visibilitychange", update);
     window.addEventListener("online", reconnect);
-    return () => { cancelRefresh(); window.clearInterval(clock); window.clearInterval(poll); window.removeEventListener("online", reconnect); };
+    return () => {
+      cancelRefresh();
+      window.clearInterval(clock);
+      window.clearInterval(poll);
+      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("online", reconnect);
+    };
   }, [cancelRefresh, refresh]);
 
   const duration = snapshot && hasNextFrame ? snapshot.seconds * 1000 : 0;
@@ -210,7 +223,7 @@ export function DiningRoomDisplay() {
     finally { window.clearTimeout(timeout); setSubmitting(false); }
   }
 
-  if (!snapshot) return <main className={`${styles.tv} ${styles.lockScreen}`}>
+  if (!snapshot) return <main className={`${styles.tv} ${styles.lockScreen}`} {...lightingProps}>
     <form className={styles.unlock} onSubmit={unlock}>
       <div className={styles.unlockIcon}><Monitor aria-hidden="true" /></div>
       <h1>Dining Room TV</h1>
@@ -226,7 +239,7 @@ export function DiningRoomDisplay() {
 
   const moment = now ?? dateTime(snapshot.today);
   const clockText = now ? time.format(now) : "–:––";
-  return <main className={styles.tv} data-view={active}
+  return <main className={styles.tv} data-view={active} {...lightingProps}
     onKeyDown={event => {
       if (event.target !== event.currentTarget) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
