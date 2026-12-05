@@ -77,7 +77,10 @@ it("swaps the unlocked display at 10 pm, suspends Spotify, and resumes its slide
     const screen = new DOMParser().parseFromString(source, "text/html");
     expect(screen.querySelector(".brand")?.textContent).toBe("Eufy");
     expect(screen.body.textContent).toContain("Armed · Away");
-    expect(screen.querySelectorAll(".widget")).toHaveLength(4);
+    expect([...screen.querySelectorAll(".widget .w-title")].map((title) => title.textContent))
+      .toEqual(["Zones", "System", "Activity"]);
+    expect(screen.querySelector(".col-activity .w-title")?.textContent).toBe("Activity");
+    expect(screen.querySelector(".cams, .cam")).toBeNull();
     expect(screen.body.textContent).not.toMatch(/simulation|passcode|click to disarm/i);
     expect(screen.querySelector("button")?.getAttribute("aria-label")).toBe("Toggle full screen");
     expect(screen.querySelectorAll("button")).toHaveLength(1);
