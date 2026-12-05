@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LockKeyhole, Maximize, Monitor, Pause, Play } from "lucide-react";
-import { TV_API_PATH, TV_SLIDES, type TvBooking, type TvSnapshot } from "@/lib/dining-room-tv";
+import { TV_API_PATH, TV_SLIDES, type TvBooking, type TvSlide, type TvSnapshot } from "@/lib/dining-room-tv";
 import { TV_REQUEST_TIMEOUT_MS } from "@/lib/dining-room-tv-photo-cache";
 import { useTvPhoto } from "./use-tv-photo";
 import styles from "./display.module.css";
@@ -17,15 +17,29 @@ const dateTime = (value: string, at = "12:00") => new Date(`${value}T${at}:00+10
 const timeLabel = (value: TvBooking) => value.time ? time.format(dateTime(value.day, value.time)) : "All day";
 const pageSize = 6;
 const refreshMs = 120_000;
+const wrap = (index: number, count: number) => count ? ((index % count) + count) % count : 0;
+const usesPhoto = (slide: TvSlide) => slide === "dashboard" || slide === "photos";
+
+function frameAt(position: number, slides: TvSlide[], photoCount: number) {
+  const cycle = slides.length ? Math.floor(position / slides.length) : 0;
+  return { position, cycle, kind: slides[wrap(position, slides.length)] ?? "clock", photoIndex: wrap(cycle, photoCount) } as const;
+}
+type TvFrame = ReturnType<typeof frameAt>;
 
 function Photo({ item, src }: { item: TvSnapshot["photos"][number] | undefined; src: string | null | undefined }) {
   const [failed, setFailed] = useState(false);
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    // Browsers can defer decoding an offscreen image until paint. Decode the
+    // actual mounted image so revealing the prepared frame doesn't replace it.
+    void image.current?.decode?.().catch(() => undefined);
+  }, [src]);
   if (!item || !src || failed) return <div className={styles.photoEmpty}><ImageIcon size={42} aria-hidden="true" />
     <span>{!item ? "Your photos will appear here" : failed || src === null ? "This photo is temporarily unavailable" : "Loading photo…"}</span>
   </div>;
   return <div className={styles.photo}>
     {/* eslint-disable-next-line @next/next/no-img-element -- The private, cookie-gated original must not use the public image optimizer. */}
-    <img src={src} width={item.width} height={item.height} alt="" onError={() => setFailed(true)} />
+    <img ref={image} src={src} width={item.width} height={item.height} alt="" decoding="async" onError={() => setFailed(true)} />
   </div>;
 }
 
@@ -55,6 +69,33 @@ function WeekRibbon({ snapshot }: { snapshot: TvSnapshot }) {
   </ol>;
 }
 
+function Slide({ frame, active, snapshot, moment, clockText, photoSrc }: {
+  frame: TvFrame; active: boolean; snapshot: TvSnapshot; moment: Date; clockText: string; photoSrc: string | null | undefined;
+}) {
+  const empty = snapshot.calendarUnavailable ? "The calendar is reconnecting…" : "Nothing on the calendar.";
+  const picture = snapshot.photos[frame.photoIndex];
+  const agendaPages = Math.max(1, Math.ceil(snapshot.bookings.length / pageSize));
+  const agendaIndex = wrap(frame.cycle, agendaPages);
+  const todayBookings = frame.kind === "dashboard" ? snapshot.bookings.filter(item => item.day === snapshot.today) : [];
+  return <div className={styles.slide} data-slide={frame.kind} data-slide-active={active} aria-hidden={active ? undefined : true} inert={!active}>
+    {frame.kind === "dashboard" ? <div className={styles.split}>
+      <div className={styles.feature}><Photo key={photoSrc ?? picture?.id ?? "empty"} item={picture} src={photoSrc} /></div>
+      <section className={styles.today}>
+        <span className={styles.sectionTag}>Today in Brisbane</span>
+        <h1 className={styles.dashboardTime}>{clockText}</h1>
+        <p className={styles.todayDate}>{date.format(moment)}</p>
+        <Agenda condensed bookings={todayBookings.slice(0, 4)} empty={empty} />
+        {todayBookings.length > 4 ? <p className={styles.more}>+{todayBookings.length - 4} more in the agenda</p> : null}
+      </section>
+    </div> : frame.kind === "agenda" ? <section className={styles.week}>
+      <div className={styles.weekHeading}><h1>Week ahead</h1><span>{day.format(dateTime(snapshot.today))}{agendaPages > 1 ? ` · ${agendaIndex + 1} / ${agendaPages}` : ""}</span></div>
+      <WeekRibbon snapshot={snapshot} />
+      <Agenda bookings={snapshot.bookings.slice(agendaIndex * pageSize, (agendaIndex + 1) * pageSize)} empty={empty} />
+    </section> : frame.kind === "photos" ? <div className={styles.gallery}><Photo key={photoSrc ?? picture?.id ?? "empty"} item={picture} src={photoSrc} /></div>
+    : <section className={styles.clock}><span>Brisbane</span><h1>{clockText}</h1><p>{date.format(moment)}</p></section>}
+  </div>;
+}
+
 export function DiningRoomDisplay() {
   const [state, setState] = useState<{ status: "starting" | "locked" } | { status: "open"; snapshot: TvSnapshot }>({ status: "starting" });
   const [error, setError] = useState("");
@@ -69,12 +110,14 @@ export function DiningRoomDisplay() {
   const snapshot = state.status === "open" ? state.snapshot : null;
   const slides = snapshot?.slides.filter(id => id !== "photos" || snapshot.photos.length > 0) ?? [];
   if (!slides.length && snapshot) slides.push("clock");
-  const index = slides.length ? ((position % slides.length) + slides.length) % slides.length : 0;
-  const cycle = slides.length ? Math.floor(position / slides.length) : 0;
-  const active = slides[index];
-  const pictureIndex = snapshot?.photos.length ? ((cycle % snapshot.photos.length) + snapshot.photos.length) % snapshot.photos.length : 0;
-  const picture = snapshot?.photos[pictureIndex];
-  const { src: photoSrc, clear: clearPhotoCache } = useTvPhoto(snapshot?.photos, pictureIndex);
+  const photoCount = snapshot?.photos.length ?? 0;
+  const currentFrame = frameAt(position, slides, photoCount);
+  const nextFrame = frameAt(position + 1, slides, photoCount);
+  const { kind: active, cycle } = currentFrame;
+  const hasNextFrame = slides.length > 1 || (usesPhoto(active) && photoCount > 1)
+    || (active === "agenda" && (snapshot?.bookings.length ?? 0) > pageSize);
+  const { src: photoSrc, upcomingSrc, clear: clearPhotoCache } = useTvPhoto(snapshot?.photos, currentFrame.photoIndex,
+    hasNextFrame && usesPhoto(nextFrame.kind) ? nextFrame.photoIndex : undefined);
 
   const cancelRefresh = useCallback(() => {
     const task = refreshTask.current;
@@ -129,7 +172,7 @@ export function DiningRoomDisplay() {
     return () => { cancelRefresh(); window.clearInterval(clock); window.clearInterval(poll); window.removeEventListener("online", reconnect); };
   }, [cancelRefresh, refresh]);
 
-  const duration = snapshot ? snapshot.seconds * 1000 : 0;
+  const duration = snapshot && hasNextFrame ? snapshot.seconds * 1000 : 0;
   useEffect(() => {
     if (!duration || paused) return;
     const timer = window.setTimeout(() => setPosition(value => value + 1), duration);
@@ -181,12 +224,7 @@ export function DiningRoomDisplay() {
     </form>
   </main>;
 
-  const agendaPages = Math.max(1, Math.ceil(snapshot.bookings.length / pageSize));
-  const agendaIndex = ((cycle % agendaPages) + agendaPages) % agendaPages;
-  const agenda = snapshot.bookings.slice(agendaIndex * pageSize, (agendaIndex + 1) * pageSize);
-  const todayBookings = snapshot.bookings.filter(item => item.day === snapshot.today);
   const moment = now ?? dateTime(snapshot.today);
-  const empty = snapshot.calendarUnavailable ? "The calendar is reconnecting…" : "Nothing on the calendar.";
   const clockText = now ? time.format(now) : "–:––";
   return <main className={styles.tv} data-view={active}
     onKeyDown={event => {
@@ -197,22 +235,10 @@ export function DiningRoomDisplay() {
       }
     }} tabIndex={-1}>
     <header className={styles.mast}><span>Dining Room TV</span><span suppressHydrationWarning>{date.format(moment)} <b>{clockText}</b></span></header>
-    <div className={styles.stage} key={active}>
-      {active === "dashboard" ? <div className={styles.split}>
-        <div className={styles.feature}><Photo key={photoSrc ?? picture?.id ?? "empty"} item={picture} src={photoSrc} /></div>
-        <section className={styles.today}>
-          <span className={styles.sectionTag}>Today in Brisbane</span>
-          <h1 className={styles.dashboardTime}>{clockText}</h1>
-          <p className={styles.todayDate}>{date.format(moment)}</p>
-          <Agenda condensed bookings={todayBookings.slice(0, 4)} empty={empty} />
-          {todayBookings.length > 4 ? <p className={styles.more}>+{todayBookings.length - 4} more in the agenda</p> : null}
-        </section>
-      </div> : active === "agenda" ? <section className={styles.week}>
-        <div className={styles.weekHeading}><h1>Week ahead</h1><span>{day.format(dateTime(snapshot.today))}{agendaPages > 1 ? ` · ${agendaIndex + 1} / ${agendaPages}` : ""}</span></div>
-        <WeekRibbon snapshot={snapshot} />
-        <Agenda bookings={agenda} empty={empty} />
-      </section> : active === "photos" ? <div className={styles.gallery}><Photo key={photoSrc ?? picture?.id ?? "empty"} item={picture} src={photoSrc} /></div>
-      : <section className={styles.clock}><span>Brisbane</span><h1>{clockText}</h1><p>{date.format(moment)}</p></section>}
+    <div className={styles.stage}>
+      {/* The next frame retains its key and image when it becomes visible. */}
+      <Slide key={currentFrame.position} frame={currentFrame} active snapshot={snapshot} moment={moment} clockText={clockText} photoSrc={photoSrc} />
+      {hasNextFrame ? <Slide key={nextFrame.position} frame={nextFrame} active={false} snapshot={snapshot} moment={moment} clockText={clockText} photoSrc={upcomingSrc} /> : null}
     </div>
     <footer className={styles.controls}>
       <span>{stale ? "Reconnecting…" : TV_SLIDES.find(slide => slide.id === active)?.name}</span>
