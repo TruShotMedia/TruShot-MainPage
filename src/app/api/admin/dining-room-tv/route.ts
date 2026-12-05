@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { TRUSHOT_WORKSPACE_ID } from "@/lib/config";
 import { readTvPreferences, TV_MAX_EDGE, TV_MAX_IMAGE_BYTES, tvIdPattern, validTvPassword } from "@/lib/dining-room-tv";
 import { hashTvPassword } from "@/lib/server/dining-room-tv-auth";
-import { listTvPhotos, readTvSettings, TV_BUCKET, TV_PHOTOS, tvJson, tvOwner, tvPreferences, tvReadBody, tvSameOrigin, tvService, tvStoragePath, writeTvSettings } from "@/lib/server/dining-room-tv-store";
+import { listTvPhotos, readTvSettings, TV_BUCKET, TV_PHOTOS, tvJson, tvOwner, tvPreferences, tvReadBody, tvSameOrigin, tvService, tvStoragePath, writeTvPassword, writeTvSettings } from "@/lib/server/dining-room-tv-store";
 
 const workspace = TRUSHOT_WORKSPACE_ID;
 const tvPhotoLimit = 60;
@@ -50,6 +50,12 @@ export async function POST(request: Request) {
     }
 
     const payload = await (await tvReadBody(request))?.json().catch(() => null);
+    if (payload?.action === "set-password") {
+      if (!validTvPassword(payload.password)) return tvJson({ error: "Choose a password with 12–128 characters." }, 400);
+      const hash = await hashTvPassword(payload.password);
+      await writeTvPassword(service, hash);
+      return tvJson({ ok: true, hasPassword: true });
+    }
     if (payload?.action === "toggle-photo" || payload?.action === "remove-photo") {
       if (typeof payload.id !== "string" || !tvIdPattern.test(payload.id)) return tvJson({ error: "Photo not found." }, 404);
       const where = service.from(TV_PHOTOS);
@@ -68,12 +74,8 @@ export async function POST(request: Request) {
     }
     const prefs = readTvPreferences(payload?.preferences);
     if (!prefs) return tvJson({ error: "Pick at least one slide and a duration between 10 and 120 seconds." }, 400);
-    const password = payload?.password;
-    if (password !== undefined && password !== "" && !validTvPassword(password)) return tvJson({ error: "Choose a password with 12–128 characters." }, 400);
-    const current = await readTvSettings(service);
-    const hash = password ? await hashTvPassword(password) : undefined;
-    if (prefs.enabled && !hash && !current?.password_hash) return tvJson({ error: "Set a password before turning the display on." }, 400);
-    await writeTvSettings(service, prefs, hash);
-    return tvJson({ ok: true, hasPassword: Boolean(hash || current?.password_hash) });
+    if (prefs.enabled && !(await readTvSettings(service))?.password_hash) return tvJson({ error: "Set a password before turning the display on." }, 400);
+    const hasPassword = await writeTvSettings(service, prefs);
+    return tvJson({ ok: true, hasPassword });
   } catch { return tvJson({ error: "Your changes couldn’t be saved. Try again shortly." }, 503); }
 }

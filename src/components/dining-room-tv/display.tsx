@@ -19,7 +19,7 @@ const refreshMs = 120_000;
 function Photo({ item }: { item: TvSnapshot["photos"][number] | undefined }) {
   const [failed, setFailed] = useState(false);
   if (!item || failed) return <div className={styles.photoEmpty}><ImageIcon size={42} aria-hidden="true" /><span>{failed ? "This photo is temporarily unavailable" : "Your photos will appear here"}</span></div>;
-  return <div className={styles.photo} data-portrait={item.height > item.width}>
+  return <div className={styles.photo}>
     {/* eslint-disable-next-line @next/next/no-img-element -- The private, cookie-gated original must not use the public image optimizer. */}
     <img src={tvPhotoUrl(item.id)} width={item.width} height={item.height} alt="" onError={() => setFailed(true)} />
   </div>;

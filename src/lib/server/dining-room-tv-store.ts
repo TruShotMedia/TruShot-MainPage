@@ -36,14 +36,41 @@ export function tvPreferences(row: SettingsRow | null): TvPreferences {
   return row ? { enabled: row.enabled, slides: row.slides, seconds: row.slide_seconds, showTitles: row.show_titles, includeOutlook: row.include_outlook } : TV_DEFAULTS;
 }
 
-export async function writeTvSettings(service: TvService, prefs: TvPreferences, hash?: string) {
-  const { error } = await service.from(TV_SETTINGS).upsert({
-    workspace_id: TRUSHOT_WORKSPACE_ID, enabled: prefs.enabled, slides: prefs.slides, slide_seconds: prefs.seconds,
-    show_titles: prefs.showTitles, include_outlook: prefs.includeOutlook,
-    ...(hash !== undefined ? { password_hash: hash, attempts: 0 } : {}),
-    ...(hash !== undefined || !prefs.enabled ? { session_key: randomUUID() } : {}),
-  }, { onConflict: "workspace_id", defaultToNull: false });
+type TvSettingsUpdate = Partial<SettingsRow & { attempts: number }>;
+
+async function updateTvColumns(service: TvService, changes: TvSettingsUpdate) {
+  const { data, error } = await service.from(TV_SETTINGS).update(changes)
+    .eq("workspace_id", TRUSHOT_WORKSPACE_ID).select("password_hash").maybeSingle<Pick<SettingsRow, "password_hash">>();
   if (error) throw error;
+  return data;
+}
+
+async function saveTvColumns(service: TvService, changes: TvSettingsUpdate) {
+  const existing = await updateTvColumns(service, changes);
+  if (existing) return Boolean(existing.password_hash);
+
+  const created = await service.from(TV_SETTINGS).insert({ workspace_id: TRUSHOT_WORKSPACE_ID, ...changes })
+    .select("password_hash").single<Pick<SettingsRow, "password_hash">>();
+  if (!created.error) return Boolean(created.data?.password_hash);
+  if (created.error.code !== "23505") throw created.error;
+
+  // A simultaneous first save can create the row. Update only this operation's
+  // columns so a concurrently saved password or preference is never replaced.
+  const retry = await updateTvColumns(service, changes);
+  if (!retry) throw created.error;
+  return Boolean(retry.password_hash);
+}
+
+export function writeTvSettings(service: TvService, prefs: TvPreferences) {
+  return saveTvColumns(service, {
+    enabled: prefs.enabled, slides: prefs.slides, slide_seconds: prefs.seconds,
+    show_titles: prefs.showTitles, include_outlook: prefs.includeOutlook,
+    ...(!prefs.enabled ? { session_key: randomUUID() } : {}),
+  });
+}
+
+export function writeTvPassword(service: TvService, hash: string) {
+  return saveTvColumns(service, { password_hash: hash, attempts: 0, session_key: randomUUID() });
 }
 
 export async function listTvPhotos(service: TvService, showHidden = false) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
-import { Copy, ImagePlus, Save, Trash2 } from "lucide-react";
+import { Copy, ImagePlus, LockKeyhole, Save, Trash2 } from "lucide-react";
 import { TV_DEFAULTS, TV_PATH, TV_SLIDES, tvPhotoUrl, type TvPhoto, type TvPreferences } from "@/lib/dining-room-tv";
 import styles from "./settings.module.css";
 
@@ -27,6 +27,8 @@ export function DiningRoomTvSettings() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editingPassword, setEditingPassword] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -44,17 +46,26 @@ export function DiningRoomTvSettings() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
-    const password = new FormData(form).get("password");
     setSaving(true); setNotice("");
     try {
-      const result = await request({ preferences, password });
-      setLoaded({ preferences, configured: true, hasPassword: result.hasPassword, photos });
-      const input = form.elements.namedItem("password");
-      if (input instanceof HTMLInputElement) input.value = "";
+      const result = await request({ preferences });
+      setLoaded(current => current ? { ...current, preferences, configured: true, hasPassword: result.hasPassword } : current);
       setNotice("Settings saved. An active TV picks up changes automatically.");
     } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save settings."); }
     finally { setSaving(false); }
+  }
+
+  async function savePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const password = new FormData(event.currentTarget).get("password");
+    setSavingPassword(true); setNotice("");
+    try {
+      await request({ action: "set-password", password });
+      setLoaded(current => current ? { ...current, hasPassword: true, configured: true } : current);
+      setEditingPassword(false);
+      setNotice(loaded?.hasPassword ? "TV password changed. Unlock the display with the new password." : "TV password saved. You can now enable the display.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Could not save the TV password."); }
+    finally { setSavingPassword(false); }
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -110,14 +121,27 @@ export function DiningRoomTvSettings() {
       }}><Copy size={15} /> Copy address</button>
     </div>
     <p role="status" aria-live="polite" className={styles.notice}>{notice}</p>
+    <section className={`admin-card ${styles.panel}`}>
+      <div className={styles.libraryHeading}>
+        <div><h2>TV password</h2><p>{loaded.hasPassword ? "Password set. You don’t need to re-enter it to save display settings." : "Set a password before enabling the display."}</p></div>
+        {loaded.hasPassword ? <button className={styles.secondary} type="button" disabled={savingPassword}
+          aria-expanded={editingPassword} aria-controls="tv-password-form" onClick={() => setEditingPassword(value => !value)}>
+          <LockKeyhole size={15} />{editingPassword ? "Cancel" : "Change password"}
+        </button> : null}
+      </div>
+      {editingPassword || !loaded.hasPassword ? <form id="tv-password-form" className={styles.password} onSubmit={savePassword}>
+        <label className={styles.field}><strong>{loaded.hasPassword ? "New TV password" : "Set TV password"}</strong>
+          <input type="password" name="password" autoComplete="new-password" required minLength={12} maxLength={128} placeholder="At least 12 characters" />
+          <small>Changing the password signs out existing displays.</small>
+        </label>
+        <button className={styles.primary} type="submit" disabled={savingPassword || saving}><Save size={16} />{savingPassword ? "Saving password…" : "Save TV password"}</button>
+      </form> : null}
+    </section>
     <form className={styles.settings} onSubmit={save}>
       <section className={`admin-card ${styles.panel}`}>
         <h2>Access &amp; calendar</h2>
         <label className={styles.check}><input checked={preferences.enabled} onChange={event => patch({ enabled: event.target.checked })} type="checkbox" />
           <span><strong>Enable the TV display</strong><small>Turn off access to lock every TV using this address.</small></span></label>
-        <label className={styles.field}><strong>{loaded.hasPassword ? "Change TV password" : "Set TV password"}</strong>
-          <input type="password" name="password" autoComplete="new-password" minLength={12} maxLength={128} placeholder={loaded.hasPassword ? "Leave blank to keep current password" : "At least 12 characters"} />
-          <small>Changing the password signs out existing displays.</small></label>
         <label className={styles.check}><input checked={preferences.showTitles} onChange={event => patch({ showTitles: event.target.checked })} type="checkbox" />
           <span><strong>Show booking titles and clients</strong><small>Turn this off to display only booking types and times.</small></span></label>
         <label className={styles.check}><input checked={preferences.includeOutlook} onChange={event => patch({ includeOutlook: event.target.checked })} type="checkbox" />
@@ -136,7 +160,7 @@ export function DiningRoomTvSettings() {
           <input type="number" min={10} max={120} step={1} required value={preferences.seconds || ""} onChange={event => patch({ seconds: Number(event.target.value) })} />
         </label>
       </section>
-      <button className={styles.primary} type="submit" disabled={saving || !preferences.slides.length}><Save size={16} />{saving ? "Saving…" : "Save display settings"}</button>
+      <button className={styles.primary} type="submit" disabled={saving || savingPassword || !preferences.slides.length}><Save size={16} />{saving ? "Saving…" : "Save display settings"}</button>
     </form>
     <section className={`admin-card ${styles.panel} ${styles.library}`}>
       <div className={styles.libraryHeading}>

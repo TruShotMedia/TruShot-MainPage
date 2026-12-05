@@ -11,6 +11,7 @@
 .check { display: flex; align-items: flex-start; gap: 11px; }
 .check input { margin: 4px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--accent); }
 .check span, .field { display: grid; gap: 3px; }
+.password { display: grid; gap: 9px; width: min(100%, 360px); }
 .field input { min-height: 36px; padding: 6px 9px; width: 100%; border: 1px solid var(--line); border-radius: 6px; color: #17394e; background: #fff; }
 .field input[type="number"] { width: 100px; }
 .check small, .help, .field small, .grid small { color: #536370; }

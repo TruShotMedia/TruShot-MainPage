@@ -33,9 +33,7 @@
 .feature, .gallery { background: var(--sky); border-radius: clamp(18px, 2.2vw, 46px); overflow: hidden; display: grid; min-height: 0; }
 .gallery { height: 100%; background: #d4e9f8; }
 .photo { min-width: 0; min-height: 0; height: 100%; display: grid; place-items: center; }
-.photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
-.feature .photo img { object-fit: cover; }
-.feature .photo[data-portrait="true"] img { object-fit: contain; }
+.photo img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; object-position: center; }
 .photoEmpty { display: grid; place-content: center; justify-items: center; gap: 12px; color: var(--blue); font-size: clamp(14px, 1.3vw, 24px); text-align: center; }
 .today, .week { min-height: 0; background: var(--cloud); border: 1px solid var(--frame); border-radius: clamp(18px, 2.2vw, 46px); padding: clamp(16px, 3vh, 44px); }
 .today { display: flex; flex-direction: column; justify-content: center; min-width: 0; overflow: hidden; }
