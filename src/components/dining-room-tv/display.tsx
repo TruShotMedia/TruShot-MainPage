@@ -248,7 +248,7 @@ export function DiningRoomDisplay() {
   </main>;
 
   if (now && overnight) return <main className={`${styles.tv} ${vigilStyles.shell}`} data-view="vigil" {...lightingProps} data-tv-theme="dark">
-    <VigilScreen now={now} sunrise={overnight.sunrise} onFullscreen={toggleFullscreen} onLock={() => void lock()} />
+    <VigilScreen now={now} sunrise={overnight.sunrise} onFullscreen={toggleFullscreen} />
   </main>;
 
   const moment = now ?? dateTime(snapshot.today);

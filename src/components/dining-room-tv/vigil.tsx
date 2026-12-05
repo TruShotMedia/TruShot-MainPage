@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from "react";
-import { Activity, Camera, Clock3, DoorClosed, House, LockKeyhole, Maximize, Moon, Shield, Sunrise, TreePine, Warehouse } from "lucide-react";
+import { Activity, Clock3, DoorClosed, House, Images, Maximize, Moon, Shield, Sunrise, TreePine, Warehouse } from "lucide-react";
 import styles from "./vigil.module.css";
 import { TV_TIME_ZONE } from "./overnight";
 
@@ -21,16 +21,16 @@ const pictures = [
   { name: "Living room", path: "M0 11l46 15h74l40-8M0 85l43-19h74l43 15M46 26v40m74-40v40M52 63v-9h48l8 9M59 54V43h35v11M13 54v18m0-23 8 4H7zM126 53h24v11h-24z", light: "M61 30h28v8H61z" },
 ] as const;
 
-function Panel({ title, detail, icon, children }: { title: string; detail: string; icon: ReactNode; children: ReactNode }) {
+function Panel({ title, icon, children }: { title: string; icon: ReactNode; children: ReactNode }) {
   return <section className={styles.panel}>
-    <header className={styles.panelHeading}><h2>{icon}{title}</h2><span>{detail}</span></header>
+    <header className={styles.panelHeading}><h2>{icon}{title}</h2></header>
     {children}
   </section>;
 }
 
-const PreviewCameras = memo(function PreviewCameras() {
-  return <Panel title="Cameras" detail="Illustrated views" icon={<Camera aria-hidden="true" />}>
-    <div className={styles.cameras}>{pictures.map(({ name, path, light }) => (
+const PropertyViews = memo(function PropertyViews() {
+  return <Panel title="Property views" icon={<Images aria-hidden="true" />}>
+    <div className={styles.views}>{pictures.map(({ name, path, light }) => (
       <figure key={name}>
         <svg viewBox="0 0 160 86" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
           <path d={path} fill="#212f3a" stroke="#65768a" strokeWidth="1" />
@@ -59,11 +59,11 @@ const Radar = memo(function Radar() {
       </g>
     </svg>
     <div className={styles.sweep} />
-    <div className={styles.core}><LockKeyhole aria-hidden="true" /></div>
+    <div className={styles.core}><Shield aria-hidden="true" /></div>
   </div>;
 });
 
-export function VigilScreen({ now, sunrise, onLock, onFullscreen }: { now: Date; sunrise: Date; onLock: () => void; onFullscreen: () => void }) {
+export function VigilScreen({ now, sunrise, onFullscreen }: { now: Date; sunrise: Date; onFullscreen: () => void }) {
   const clockParts = timeFormat.formatToParts(now);
   const suffix = clockParts.find(part => part.type === "dayPeriod")?.value;
   const clock = clockParts.filter(part => part.type !== "dayPeriod").map(part => part.value).join("").trim();
@@ -71,21 +71,17 @@ export function VigilScreen({ now, sunrise, onLock, onFullscreen }: { now: Date;
   return <div className={styles.screen}>
     <header className={styles.mast}>
       <div className={styles.mark}><Shield aria-hidden="true" /><strong>Eufy</strong><span>Night display</span></div>
-      <div className={styles.actions}>
-        <span className={styles.simulation}><i /> Simulation</span>
-        <button type="button" title="Toggle full screen" aria-label="Toggle full screen" onClick={onFullscreen}><Maximize aria-hidden="true" /></button>
-        <button type="button" title="Lock display" aria-label="Lock display" onClick={onLock}><LockKeyhole aria-hidden="true" /></button>
-      </div>
+      <button type="button" title="Toggle full screen" aria-label="Toggle full screen" onClick={onFullscreen}><Maximize aria-hidden="true" /></button>
     </header>
     <div className={styles.layout}>
       <div className={styles.side}>
-        <Panel title="Zones" detail="Example layout" icon={<Shield aria-hidden="true" />}>
+        <Panel title="Zones" icon={<Shield aria-hidden="true" />}>
           <ul className={styles.zones}>{zones.map(({ name, detail, Icon }) => <li key={name}>
             <span className={styles.zoneIcon}><Icon aria-hidden="true" /></span>
             <span><strong>{name}</strong><small>{detail}</small></span><i aria-hidden="true" />
           </li>)}</ul>
         </Panel>
-        <Panel title="System" detail="Display settings" icon={<Activity aria-hidden="true" />}>
+        <Panel title="Display" icon={<Activity aria-hidden="true" />}>
           <dl className={styles.system}>
             <div><dt>Mode <Moon aria-hidden="true" /></dt><dd>Overnight</dd></div>
             <div><dt>Location <House aria-hidden="true" /></dt><dd>Brisbane</dd></div>
@@ -107,8 +103,8 @@ export function VigilScreen({ now, sunrise, onLock, onFullscreen }: { now: Date;
         </div>
       </section>
       <div className={styles.side}>
-        <PreviewCameras />
-        <Panel title="Activity" detail="Night schedule" icon={<Activity aria-hidden="true" />}>
+        <PropertyViews />
+        <Panel title="Night schedule" icon={<Clock3 aria-hidden="true" />}>
           <svg className={styles.trace} viewBox="0 0 320 62" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0 18h320M0 38h320M0 58h320" stroke="#304453" strokeWidth=".65" fill="none" />
             <path d="M0 49c18 0 21-8 37-8s26 5 43 5 19-9 34-9 16 5 28 5 22-12 35-12 22 9 36 9 24-17 37-17 19 4 33 4 26-13 37-13v49H0Z" fill="#76cdf2" opacity=".09" />
@@ -121,6 +117,6 @@ export function VigilScreen({ now, sunrise, onLock, onFullscreen }: { now: Date;
         </Panel>
       </div>
     </div>
-    <footer className={styles.footer}><span>Dining Room TV</span><span>Display only · No alarm or cameras connected</span><span>Brisbane time</span></footer>
+    <footer className={styles.footer}><span>Dining Room TV</span><span>Brisbane time</span></footer>
   </div>;
 }

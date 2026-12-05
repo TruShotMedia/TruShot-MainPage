@@ -72,7 +72,10 @@ it("swaps the unlocked display at 10 pm, suspends Spotify, and resumes its slide
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
     expect(container.querySelector("main")?.dataset.view).toBe("vigil");
     expect(container.querySelector("main header strong")?.textContent).toBe("Eufy");
-    expect(container.textContent).toContain("No alarm or cameras connected");
+    expect(container.textContent).toContain("Night mode active");
+    expect(container.textContent).not.toMatch(/simulation|example layout|illustrated views|display only|no alarm or cameras connected/i);
+    expect(container.querySelector('input[type="password"], button[aria-label="Lock display"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Toggle full screen"]')).not.toBeNull();
     expect(container.querySelector("[data-slide]")).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
     expect(spotifyCalls()).toBe(1);
@@ -80,5 +83,19 @@ it("swaps the unlocked display at 10 pm, suspends Spotify, and resumes its slide
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
     expect(container.querySelector("main")?.dataset.view).toBe("clock");
     expect(spotifyCalls()).toBe(2);
+  } finally { await act(async () => { root.unmount(); }); }
+});
+
+it("still requires the Dining Room TV password in a new overnight session", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-05T01:00:00+10:00"));
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => { root.render(<DiningRoomDisplay />); });
+    expect(container.querySelector('input[type="password"]')).not.toBeNull();
+    expect(container.querySelector('[data-view="vigil"]')).toBeNull();
   } finally { await act(async () => { root.unmount(); }); }
 });
