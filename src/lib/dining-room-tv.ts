@@ -1,6 +1,7 @@
 export const TV_PATH = "/dining-room-tv";
 export const TV_ADMIN_PATH = "/admin/dining-room-tv";
 export const TV_API_PATH = "/dining-room-tv/data";
+export const TV_SPOTIFY_PATH = "/dining-room-tv/now-playing";
 export const TV_MAX_IMAGE_BYTES = 3_800_000;
 export const TV_MAX_EDGE = 4096;
 export const TV_SLIDES = [
@@ -14,7 +15,9 @@ export type TvPreferences = { enabled: boolean; slides: TvSlide[]; seconds: numb
 export const TV_DEFAULTS: TvPreferences = { enabled: false, slides: ["dashboard", "agenda", "photos", "clock"], seconds: 25, showTitles: true, includeOutlook: false };
 export type TvPhoto = { id: string; label: string; enabled: boolean; width: number; height: number };
 export type TvBooking = { id: string; day: string; time: string | null; title: string; kind: string; client?: string };
-export type TvSnapshot = { slides: TvSlide[]; seconds: number; photos: { id: string; width: number; height: number }[]; bookings: TvBooking[]; today: string; calendarUnavailable: boolean };
+export type TvSnapshot = { slides: TvSlide[]; seconds: number; photos: { id: string; width: number; height: number }[]; bookings: TvBooking[]; today: string; calendarUnavailable: boolean; spotifyEnabled?: boolean };
+export type TvSpotifyTrack = { title: string; artist: string; url: string; cover: string | null };
+export type TvSpotifyState = { track: TvSpotifyTrack | null; pollAfterSeconds: number | null };
 
 export function readTvPreferences(raw: unknown): TvPreferences | null {
   if (!raw || typeof raw !== "object") return null;

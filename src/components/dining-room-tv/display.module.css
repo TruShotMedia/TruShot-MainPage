@@ -108,6 +108,48 @@
 .tools svg { width: 16px; height: 16px; }
 .dots button::before { content: ""; display: block; width: 8px; height: 8px; border-radius: 20px; background: var(--dot); }
 .dots button[aria-current]::before { background: var(--blue); width: 17px; }
+.nowPlaying {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: calc(clamp(12px, 2.2vh, 32px) + 30px + clamp(10px, 2vh, 30px) + 12px);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--margin));
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 1vw, 18px);
+  padding: 7px clamp(12px, 1.3vw, 24px) 7px 9px;
+  border: 1px solid #426078;
+  border-radius: 50px;
+  background: #152333;
+  color: #f0f7fd;
+  box-shadow: 0 8px 24px #08132138;
+  text-decoration: none;
+}
+.nowPlaying:focus-visible { outline: 3px solid #91d3ef; outline-offset: 3px; }
+.nowPlayingCover {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: clamp(38px, 3.2vw, 64px);
+  height: clamp(38px, 3.2vw, 64px);
+  border-radius: 8px;
+  background: #24384d;
+  color: #91d3ef;
+  object-fit: contain;
+}
+.nowPlayingText { display: grid; min-width: 0; max-width: min(38vw, 42ch); line-height: 1.2; font-size: clamp(12px, .95vw, 21px); }
+.nowPlayingText > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nowPlayingText > strong { font-size: clamp(14px, 1.17vw, 27px); font-weight: 750; }
+.nowPlayingText > span { color: #c5d8e8; }
+.nowPlayingText > .nowPlayingLabel { color: #91d3ef; font-size: .85em; }
+.nowPlayingBrand { flex: none; display: flex; align-items: center; gap: 12px; padding-inline-start: 11px; border-inline-start: 1px solid #426078; }
+.nowPlayingBrand img { display: block; width: clamp(76px, 5vw, 114px); height: auto; }
+.nowPlayingBars { display: flex; align-items: center; gap: 3px; }
+.nowPlayingBars i { width: 3px; height: 16px; border-radius: 4px; background: #91d3ef; transform: scaleY(.5); }
+.nowPlayingBars i:nth-child(2) { transform: scaleY(.9); }
+.nowPlayingBars i:nth-child(3) { transform: scaleY(.65); }
 .lockScreen { place-items: center; grid-template: 1fr / 1fr; }
 .unlock { width: min(100%, 460px); border: 1px solid var(--frame); border-radius: 26px; padding: clamp(20px, 4vw, 42px); background: var(--login-card); display: grid; gap: 13px; }
 .unlockIcon { width: 54px; height: 54px; display: grid; place-items: center; background: var(--ice); color: var(--blue); border-radius: 16px; }
@@ -130,15 +172,24 @@
   .slide[data-slide-active="true"] { animation: arrive 440ms ease both; }
   /* Keep the full-frame crop centred for the entire fade, not just at rest. */
   .slide[data-slide="photos"][data-slide-active="true"] { animation-name: photoArrive; }
+  .nowPlaying { animation: photoArrive 300ms ease-out both; }
+  .nowPlayingBars i { animation: musicPulse 950ms ease-in-out 4; }
+  .nowPlayingBars i:nth-child(2) { animation-delay: 120ms; }
+  .nowPlayingBars i:nth-child(3) { animation-delay: 240ms; }
+  @keyframes musicPulse { 50% { transform: scaleY(.35); } }
   @keyframes arrive { from { opacity: .55; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   @keyframes photoArrive { from { opacity: .55; } to { opacity: 1; } }
 }
 @media (max-aspect-ratio: 5/4) {
+  .tv:has(.nowPlaying) { grid-template-rows: auto minmax(0, 1fr) auto auto; }
+  .nowPlaying { position: static; max-width: 100%; }
   .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .today { padding: 12px; }
   .dashboardTime { margin-top: 4px; }
 }
 @media (max-width: 520px) {
+  .nowPlayingBrand { gap: 0; padding-inline-start: 8px; }
+  .nowPlayingBars { display: none; }
   .controls { flex-wrap: wrap; justify-content: space-between; gap: 2px; }
   .controls > span { display: none; }
   .mast > span:last-child { text-align: end; }

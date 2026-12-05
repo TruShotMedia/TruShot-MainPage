@@ -4,6 +4,7 @@ import { formatBrisbaneDate } from "@/lib/calendar-reminder-logic";
 import { validTvPassword, type TvSnapshot } from "@/lib/dining-room-tv";
 import { issueTvSession, TV_SESSION_COOKIE, TV_SESSION_SECONDS, verifyTvPassword } from "@/lib/server/dining-room-tv-auth";
 import { readTvCalendar } from "@/lib/server/dining-room-tv-calendar";
+import { tvSpotifyEnabled } from "@/lib/server/dining-room-tv-spotify";
 import { listTvPhotos, readTvSettings, tvCookieOptions, tvJson, tvPreferences, tvReadBody, tvSameOrigin, tvService, tvSession } from "@/lib/server/dining-room-tv-store";
 
 export async function POST(request: Request) {
@@ -42,7 +43,8 @@ export async function GET() {
       jar.set(TV_SESSION_COOKIE, issueTvSession(settings.session_key), { ...tvCookieOptions, maxAge: TV_SESSION_SECONDS });
     }
     const snapshot: TvSnapshot = { slides: prefs.slides, seconds: prefs.seconds, photos: photos.map(({ id, width, height }) => ({ id, width, height })),
-      bookings: calendar?.bookings ?? [], today: calendar?.today ?? formatBrisbaneDate(new Date()), calendarUnavailable: !calendar && prefs.slides.some(slide => slide === "agenda" || slide === "dashboard") };
+      bookings: calendar?.bookings ?? [], today: calendar?.today ?? formatBrisbaneDate(new Date()), calendarUnavailable: !calendar && prefs.slides.some(slide => slide === "agenda" || slide === "dashboard"),
+      ...(tvSpotifyEnabled() ? { spotifyEnabled: true } : {}) };
     return tvJson(snapshot);
   } catch { return tvJson({ error: "The display couldn’t refresh. It will retry automatically." }, 503); }
 }

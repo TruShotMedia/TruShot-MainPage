@@ -5,6 +5,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, ImageIcon, LockKeyhole, Maximi
 import { TV_API_PATH, TV_SLIDES, type TvBooking, type TvSlide, type TvSnapshot } from "@/lib/dining-room-tv";
 import { TV_REQUEST_TIMEOUT_MS } from "@/lib/dining-room-tv-photo-cache";
 import { getTvLighting } from "./lighting";
+import { NowPlaying } from "./now-playing";
 import { useTvPhoto } from "./use-tv-photo";
 import styles from "./display.module.css";
 
@@ -253,6 +254,7 @@ export function DiningRoomDisplay() {
       <Slide key={currentFrame.position} frame={currentFrame} active snapshot={snapshot} moment={moment} clockText={clockText} photoSrc={photoSrc} />
       {hasNextFrame ? <Slide key={nextFrame.position} frame={nextFrame} active={false} snapshot={snapshot} moment={moment} clockText={clockText} photoSrc={upcomingSrc} /> : null}
     </div>
+    {snapshot.spotifyEnabled ? <NowPlaying /> : null}
     <footer className={styles.controls}>
       <span>{stale ? "Reconnecting…" : TV_SLIDES.find(slide => slide.id === active)?.name}</span>
       <nav aria-label="Display slides" className={styles.dots}>{slides.map((slide, i) => <button key={slide} type="button"
