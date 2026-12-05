@@ -70,12 +70,18 @@ it("swaps the unlocked display at 10 pm, suspends Spotify, and resumes its slide
     expect(container.querySelector("main")?.dataset.view).toBe("clock");
     expect(spotifyCalls()).toBe(1);
     await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-    expect(container.querySelector("main")?.dataset.view).toBe("vigil");
-    expect(container.querySelector("main header strong")?.textContent).toBe("Eufy");
-    expect(container.textContent).toContain("Night mode active");
-    expect(container.textContent).not.toMatch(/simulation|example layout|illustrated views|display only|no alarm or cameras connected/i);
-    expect(container.querySelector('input[type="password"], button[aria-label="Lock display"]')).toBeNull();
-    expect(container.querySelector('button[aria-label="Toggle full screen"]')).not.toBeNull();
+    expect(container.querySelector("main")?.dataset.view).toBe("eufy");
+    const frame = container.querySelector("iframe[title='Eufy night dashboard']");
+    expect(frame?.getAttribute("sandbox")).toBe("allow-scripts");
+    const source = frame?.getAttribute("srcdoc") ?? "";
+    const screen = new DOMParser().parseFromString(source, "text/html");
+    expect(screen.querySelector(".brand")?.textContent).toBe("Eufy");
+    expect(screen.body.textContent).toContain("Armed · Away");
+    expect(screen.querySelectorAll(".widget")).toHaveLength(4);
+    expect(screen.body.textContent).not.toMatch(/simulation|passcode|click to disarm/i);
+    expect(screen.querySelector("button")?.getAttribute("aria-label")).toBe("Toggle full screen");
+    expect(screen.querySelectorAll("button")).toHaveLength(1);
+    expect(container.querySelector('input[type="password"]')).toBeNull();
     expect(container.querySelector("[data-slide]")).toBeNull();
     await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
     expect(spotifyCalls()).toBe(1);
@@ -96,6 +102,6 @@ it("still requires the Dining Room TV password in a new overnight session", asyn
   try {
     await act(async () => { root.render(<DiningRoomDisplay />); });
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
-    expect(container.querySelector('[data-view="vigil"]')).toBeNull();
+    expect(container.querySelector('[data-view="eufy"]')).toBeNull();
   } finally { await act(async () => { root.unmount(); }); }
 });

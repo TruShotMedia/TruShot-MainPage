@@ -8,9 +8,9 @@ import { getTvLighting } from "./lighting";
 import { NowPlaying } from "./now-playing";
 import { getOvernightWindow, TV_TIME_ZONE } from "./overnight";
 import { useTvPhoto } from "./use-tv-photo";
-import { VigilScreen } from "./vigil";
+import { EufyScreen } from "./eufy";
 import styles from "./display.module.css";
-import vigilStyles from "./vigil.module.css";
+import eufyStyles from "./eufy.module.css";
 
 const zone = TV_TIME_ZONE;
 const time = new Intl.DateTimeFormat("en-AU", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true });
@@ -247,8 +247,8 @@ export function DiningRoomDisplay() {
     </form>
   </main>;
 
-  if (now && overnight) return <main className={`${styles.tv} ${vigilStyles.shell}`} data-view="vigil" {...lightingProps} data-tv-theme="dark">
-    <VigilScreen now={now} sunrise={overnight.sunrise} onFullscreen={toggleFullscreen} />
+  if (overnight) return <main className={`${styles.tv} ${eufyStyles.shell}`} data-view="eufy" {...lightingProps} data-tv-theme="dark">
+    <EufyScreen onFullscreen={toggleFullscreen} />
   </main>;
 
   const moment = now ?? dateTime(snapshot.today);
