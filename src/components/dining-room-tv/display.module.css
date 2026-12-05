@@ -128,7 +128,10 @@
     transition: color 1.25s ease;
   }
   .slide[data-slide-active="true"] { animation: arrive 440ms ease both; }
+  /* Keep the full-frame crop centred for the entire fade, not just at rest. */
+  .slide[data-slide="photos"][data-slide-active="true"] { animation-name: photoArrive; }
   @keyframes arrive { from { opacity: .55; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @keyframes photoArrive { from { opacity: .55; } to { opacity: 1; } }
 }
 @media (max-aspect-ratio: 5/4) {
   .split { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
