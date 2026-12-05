@@ -11,13 +11,18 @@ describe("Dining Room TV lighting", () => {
   });
 
   it("keeps the daytime theme undimmed between the ramps", () => {
-    for (const hour of [6, 12, 19, 20]) expect(at(hour)).toEqual({ theme: "light", dim: 0 });
+    for (const hour of [6, 12, 16]) expect(at(hour)).toEqual({ theme: "light", dim: 0 });
+  });
+
+  it("switches to dark mode at 5 pm without dimming early", () => {
+    expect(at(16, 59, 59)).toEqual({ theme: "light", dim: 0 });
+    for (const hour of [17, 18, 19, 20]) expect(at(hour)).toEqual({ theme: "dark", dim: 0 });
   });
 
   it("eases into night dimming during the hour before 9 pm", () => {
     expect(at(20, 15).dim).toBeGreaterThan(0);
     expect(at(20, 15).dim).toBeLessThan(nightDim / 4);
-    expect(at(20, 30)).toEqual({ theme: "light", dim: nightDim / 2 });
+    expect(at(20, 30)).toEqual({ theme: "dark", dim: nightDim / 2 });
     expect(at(20, 45).dim).toBeGreaterThan(nightDim * 0.75);
     expect(at(20, 59, 59).dim).toBeCloseTo(at(21).dim, 5);
   });
