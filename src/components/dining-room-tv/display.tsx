@@ -6,10 +6,13 @@ import { TV_API_PATH, TV_SLIDES, type TvBooking, type TvSlide, type TvSnapshot }
 import { TV_REQUEST_TIMEOUT_MS } from "@/lib/dining-room-tv-photo-cache";
 import { getTvLighting } from "./lighting";
 import { NowPlaying } from "./now-playing";
+import { getOvernightWindow, TV_TIME_ZONE } from "./overnight";
 import { useTvPhoto } from "./use-tv-photo";
+import { VigilScreen } from "./vigil";
 import styles from "./display.module.css";
+import vigilStyles from "./vigil.module.css";
 
-const zone = "Australia/Brisbane";
+const zone = TV_TIME_ZONE;
 const time = new Intl.DateTimeFormat("en-AU", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true });
 const date = new Intl.DateTimeFormat("en-AU", { timeZone: zone, weekday: "long", day: "numeric", month: "long" });
 const day = new Intl.DateTimeFormat("en-AU", { timeZone: zone, weekday: "short", day: "numeric", month: "short" });
@@ -21,6 +24,11 @@ const pageSize = 6;
 const refreshMs = 120_000;
 const wrap = (index: number, count: number) => count ? ((index % count) + count) % count : 0;
 const usesPhoto = (slide: TvSlide) => slide === "dashboard" || slide === "photos";
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+  else void document.documentElement.requestFullscreen?.().catch(() => undefined);
+}
 
 function frameAt(position: number, slides: TvSlide[], photoCount: number) {
   const cycle = slides.length ? Math.floor(position / slides.length) : 0;
@@ -110,6 +118,7 @@ export function DiningRoomDisplay() {
   const refreshBlocked = useRef(false);
 
   const lighting = now ? getTvLighting(now) : undefined;
+  const overnight = now ? getOvernightWindow(now) : null;
   const lightingProps = {
     "data-tv-theme": lighting?.theme,
     style: lighting ? { "--tv-dim": lighting.dim } as CSSProperties : undefined,
@@ -123,7 +132,7 @@ export function DiningRoomDisplay() {
   const { kind: active, cycle } = currentFrame;
   const hasNextFrame = slides.length > 1 || (usesPhoto(active) && photoCount > 1)
     || (active === "agenda" && (snapshot?.bookings.length ?? 0) > pageSize);
-  const { src: photoSrc, upcomingSrc, clear: clearPhotoCache } = useTvPhoto(snapshot?.photos, currentFrame.photoIndex,
+  const { src: photoSrc, upcomingSrc, clear: clearPhotoCache } = useTvPhoto(overnight ? undefined : snapshot?.photos, currentFrame.photoIndex,
     hasNextFrame && usesPhoto(nextFrame.kind) ? nextFrame.photoIndex : undefined);
 
   const cancelRefresh = useCallback(() => {
@@ -186,7 +195,7 @@ export function DiningRoomDisplay() {
     };
   }, [cancelRefresh, refresh]);
 
-  const duration = snapshot && hasNextFrame ? snapshot.seconds * 1000 : 0;
+  const duration = snapshot && hasNextFrame && !overnight ? snapshot.seconds * 1000 : 0;
   useEffect(() => {
     if (!duration || paused) return;
     const timer = window.setTimeout(() => setPosition(value => value + 1), duration);
@@ -238,6 +247,10 @@ export function DiningRoomDisplay() {
     </form>
   </main>;
 
+  if (now && overnight) return <main className={`${styles.tv} ${vigilStyles.shell}`} data-view="vigil" {...lightingProps} data-tv-theme="dark">
+    <VigilScreen now={now} sunrise={overnight.sunrise} onFullscreen={toggleFullscreen} onLock={() => void lock()} />
+  </main>;
+
   const moment = now ?? dateTime(snapshot.today);
   const clockText = now ? time.format(now) : "–:––";
   return <main className={styles.tv} data-view={active} {...lightingProps}
@@ -264,10 +277,7 @@ export function DiningRoomDisplay() {
         <button aria-label="Previous slide" title="Previous slide" type="button" onClick={() => setPosition(value => value - 1)}><ChevronLeft /></button>
         <button aria-label={paused ? "Play slideshow" : "Pause slideshow"} title={paused ? "Play slideshow" : "Pause slideshow"} type="button" onClick={() => setPaused(value => !value)}>{paused ? <Play /> : <Pause />}</button>
         <button aria-label="Next slide" title="Next slide" type="button" onClick={() => setPosition(value => value + 1)}><ChevronRight /></button>
-        <button aria-label="Toggle full screen" title="Toggle full screen" type="button" onClick={() => {
-          if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
-          else void document.documentElement.requestFullscreen?.().catch(() => undefined);
-        }}><Maximize /></button>
+        <button aria-label="Toggle full screen" title="Toggle full screen" type="button" onClick={toggleFullscreen}><Maximize /></button>
         <button aria-label="Lock display" title="Lock display" type="button" onClick={() => void lock()}><LockKeyhole /></button>
       </div>
     </footer>

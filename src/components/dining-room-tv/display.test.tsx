@@ -5,9 +5,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { TvSnapshot } from "@/lib/dining-room-tv";
 import { DiningRoomDisplay } from "./display";
 
-afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 it("decodes the next slide while it is hidden and reveals the same mounted image", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-05T12:00:00+10:00"));
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const decode = vi.fn<HTMLImageElement["decode"]>().mockResolvedValue(undefined);
   Object.defineProperty(HTMLImageElement.prototype, "decode", { configurable: true, value: decode });
@@ -46,4 +48,37 @@ it("decodes the next slide while it is hidden and reveals the same mounted image
     container.remove();
     Reflect.deleteProperty(HTMLImageElement.prototype, "decode");
   }
+});
+
+it("swaps the unlocked display at 10 pm, suspends Spotify, and resumes its slide at sunrise", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-04T21:59:50+10:00"));
+  const snapshot: TvSnapshot = {
+    slides: ["clock", "agenda"], seconds: 25, today: "2026-12-04", bookings: [],
+    calendarUnavailable: false, photos: [], spotifyEnabled: true,
+  };
+  const fetcher = vi.fn(async (path: string) => path.endsWith("/now-playing")
+    ? Response.json({ track: null, pollAfterSeconds: 60 })
+    : Response.json(snapshot));
+  vi.stubGlobal("fetch", fetcher);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const spotifyCalls = () => fetcher.mock.calls.filter(([path]) => path.endsWith("/now-playing")).length;
+  try {
+    await act(async () => { root.render(<DiningRoomDisplay />); });
+    expect(container.querySelector("main")?.dataset.view).toBe("clock");
+    expect(spotifyCalls()).toBe(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(container.querySelector("main")?.dataset.view).toBe("vigil");
+    expect(container.querySelector("main header strong")?.textContent).toBe("Eufy");
+    expect(container.textContent).toContain("No alarm or cameras connected");
+    expect(container.querySelector("[data-slide]")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(70_000); });
+    expect(spotifyCalls()).toBe(1);
+    vi.setSystemTime(new Date("2026-12-05T04:44:50+10:00"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(container.querySelector("main")?.dataset.view).toBe("clock");
+    expect(spotifyCalls()).toBe(2);
+  } finally { await act(async () => { root.unmount(); }); }
 });
