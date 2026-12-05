@@ -29,7 +29,7 @@ export function AdminShell({
         <Link className="admin-logo" href="/admin/overview">
           <Image src="/brand/logo-white.png" alt="TruShot Media" width={230} height={84} priority />
         </Link>
-        <AdminNavigation />
+        <AdminNavigation isOwner={role === "owner"} />
         <div className="sidebar-user">
           <span>{displayName.slice(0, 1).toUpperCase()}</span>
           <div><strong>{displayName}</strong><small>{role}</small></div>
@@ -39,7 +39,7 @@ export function AdminShell({
 
       <div className="admin-workspace">
         <header className="admin-topbar">
-          <MobileAdminMenu />
+          <MobileAdminMenu isOwner={role === "owner"} />
           <WorkspaceSearch />
           <div className="topbar-actions">
             <Link href="/admin/requests" className="notification-button" aria-label={`${pendingRequestCount} client ${pendingRequestCount === 1 ? "request" : "requests"} awaiting review`}>

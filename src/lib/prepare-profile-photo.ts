@@ -15,7 +15,7 @@ async function isPhonePhoto(file: File) {
 }
 
 /** A separate, lazy worker keeps HEIC decoding off the UI thread and cancellable. */
-async function decodePhonePhoto(file: File, signal?: AbortSignal): Promise<DecodedPhoto> {
+async function decodePhonePhoto(file: File, signal?: AbortSignal, fullResolution = false): Promise<DecodedPhoto> {
   check(signal);
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL("./profile-photo-heic.worker.ts", import.meta.url), { type: "module" });
@@ -31,15 +31,15 @@ async function decodePhonePhoto(file: File, signal?: AbortSignal): Promise<Decod
       } else reject(new Error(data.error || "This phone photo could not be opened. Try a JPG copy."));
     };
     worker.onerror = () => { finish(); reject(new Error("This phone photo could not be opened. Try updating your browser, or choose a JPG copy.")); };
-    worker.postMessage(file);
+    worker.postMessage(fullResolution ? { file, fullResolution } : file);
   });
 }
 
-async function decodeNative(file: File, signal?: AbortSignal): Promise<DecodedPhoto> {
+async function decodeNative(file: File, signal?: AbortSignal, fullResolution = false): Promise<DecodedPhoto> {
   check(signal);
   if (typeof createImageBitmap === "function") {
     try {
-      const bitmap = await createImageBitmap(file, { resizeWidth: 1024, resizeQuality: "high", imageOrientation: "from-image" });
+      const bitmap = await createImageBitmap(file, { ...(fullResolution ? {} : { resizeWidth: 1024, resizeQuality: "high" }), imageOrientation: "from-image" });
       if (signal?.aborted) { bitmap.close(); throw cancelled(); }
       return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
     } catch (error) { check(signal); if (error instanceof DOMException && error.name === "AbortError") throw error; }
@@ -63,8 +63,7 @@ function encode(canvas: HTMLCanvasElement, type: string, quality: number) {
   return new Promise<Blob | null>(resolve => canvas.toBlob(resolve, type, quality));
 }
 
-/** Only a small, re-rendered image leaves the device, never the camera original or its EXIF. */
-export async function prepareProfilePhoto(file: File, options: PreparationOptions = {}): Promise<File> {
+export async function decodePhotoSource(file: File, options: PreparationOptions = {}, fullResolution = false): Promise<DecodedPhoto> {
   const { signal, onProgress } = options;
   check(signal);
   if (!file.size || file.size > PROFILE_PHOTO_SOURCE_MAX_BYTES || /svg/i.test(file.type + file.name)) {
@@ -75,14 +74,19 @@ export async function prepareProfilePhoto(file: File, options: PreparationOption
     throw new Error("Choose a JPG, PNG, WebP or HEIC/HEIF photo under 50 MB.");
   }
   onProgress?.("Opening photo…");
-  let photo: DecodedPhoto;
-  try { photo = await decodeNative(file, signal); }
+  try { return await decodeNative(file, signal, fullResolution); }
   catch (error) {
     check(signal);
     if (!phonePhoto) throw error;
     onProgress?.("Preparing iPhone photo…");
-    photo = await decodePhonePhoto(file, signal);
+    return decodePhonePhoto(file, signal, fullResolution);
   }
+}
+
+/** Only a small, re-rendered image leaves the device, never the camera original or its EXIF. */
+export async function prepareProfilePhoto(file: File, options: PreparationOptions = {}): Promise<File> {
+  const { signal, onProgress } = options;
+  const photo = await decodePhotoSource(file, options);
   const canvas = document.createElement("canvas");
   try {
     check(signal);

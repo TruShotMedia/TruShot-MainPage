@@ -24,7 +24,7 @@ type DragState = {
   active: boolean;
 };
 
-export function MobileAdminMenu() {
+export function MobileAdminMenu({ isOwner = false }: { isOwner?: boolean } = {}) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -218,7 +218,7 @@ export function MobileAdminMenu() {
           <span>TruShot Media</span>
           <strong>CRM workspace</strong>
         </div>
-        <AdminNavigation onNavigate={() => closeMenu(false)} />
+        <AdminNavigation isOwner={isOwner} onNavigate={() => closeMenu(false)} />
         <span className="mobile-admin-menu-grip" aria-hidden="true" />
       </div>
     </div>
