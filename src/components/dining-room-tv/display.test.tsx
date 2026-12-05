@@ -81,6 +81,9 @@ it("swaps the unlocked display at 10 pm, suspends Spotify, and resumes its slide
       .toEqual(["Zones", "System", "Activity"]);
     expect(screen.querySelector(".col-activity .w-title")?.textContent).toBe("Activity");
     expect(screen.querySelector(".cams, .cam")).toBeNull();
+    expect(screen.querySelector(".orb[aria-hidden='true'] .sweep svg")).not.toBeNull();
+    expect(screen.querySelector("svg#spark")).not.toBeNull();
+    expect(screen.querySelector("canvas, .mb-r [data-i^='lock'], .orb button, .orb [tabindex]")).toBeNull();
     expect(screen.body.textContent).not.toMatch(/simulation|passcode|click to disarm/i);
     expect(screen.querySelector("button")?.getAttribute("aria-label")).toBe("Toggle full screen");
     expect(screen.querySelectorAll("button")).toHaveLength(1);
