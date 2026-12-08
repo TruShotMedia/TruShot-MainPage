@@ -38,18 +38,21 @@ it("redirects to login and MFA before offering a consent form", async () => {
   expect(mfa.pathname).toBe("/autopacific/security");
   const consent = await GET(request());
   expect(consent.status).toBe(200);
+  expect(consent.headers.get("referrer-policy")).toBe("same-origin");
   expect(await consent.text()).toContain("Allow access");
   expect(mocks.issue).not.toHaveBeenCalled();
 });
 
 it("requires exact origin and authorized account, and returns only a short-lived code to loopback", async () => {
   expect((await POST(body("approve", oauth, "https://other.example"))).status).toBe(403);
+  expect((await POST(body("approve", oauth, "null"))).status).toBe(403);
   mocks.eligible.mockResolvedValueOnce(false);
   expect((await POST(body("approve"))).status).toBe(403);
   expect(mocks.issue).not.toHaveBeenCalled();
   const issued = opaqueToken();
   mocks.issue.mockResolvedValueOnce(issued);
   const response = await POST(body("approve"));
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   const destination = new URL(response.headers.get("location")!);
   expect(destination.origin + destination.pathname).toBe(oauth.redirect_uri);
   expect(Object.fromEntries(destination.searchParams)).toEqual({ code: issued, iss: ISSUER, state: oauth.state });

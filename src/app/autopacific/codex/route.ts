@@ -11,6 +11,8 @@ const redirect = (destination: URL | string) => new Response(null, { status: 303
   headers: { ...privateHeaders, Location: new URL(destination, SITE_URL).href } });
 
 function page(title: string, content: string, status = 200) {
+  // With no-referrer, browsers send Origin: null on form POSTs, which our same-origin check rejects.
+  // Keep the origin on these form submissions but send no referrer to the Codex callback.
   return new Response(`<!doctype html><html lang="en-AU"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} | AutoPacific</title>
 <style>
@@ -24,7 +26,7 @@ form{display:flex;flex-wrap:wrap;gap:12px;padding-top:14px}button{font:inherit;f
 a{color:#a5d7f1}a:focus-visible,button:focus-visible{outline:3px solid #c7eaff;outline-offset:3px}
 code{display:block;overflow-wrap:anywhere;background:#071017;border-radius:8px;padding:12px;color:#dceefa}
 </style><body><main><small>AutoPacific Group · Videographer calendar</small><h1>${esc(title)}</h1>${content}</main></body></html>`,
-  { status, headers: { ...privateHeaders, "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "DENY",
+  { status, headers: { ...privateHeaders, "Referrer-Policy": "same-origin", "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "DENY",
     "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' http://127.0.0.1:* http://localhost:*" } });
 }
 
